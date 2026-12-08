@@ -140,7 +140,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
   openSettingsSection: (section) => ipcRenderer.invoke("open-settings-section", section),
   captureDictationTarget: () => ipcRenderer.invoke("capture-dictation-target"),
   captureDictationAppCategory: () => ipcRenderer.invoke("capture-dictation-app-category"),
-  captureDictationAppContext: (rules) => ipcRenderer.invoke("capture-dictation-app-context", rules),
+  captureDictationAppContext: (rules, options) =>
+    ipcRenderer.invoke("capture-dictation-app-context", rules, options),
+  awaitDictationContext: (token) => ipcRenderer.invoke("await-dictation-context", token),
+  listContextPlugins: () => ipcRenderer.invoke("context-plugins-list"),
+  revealContextPlugins: () => ipcRenderer.invoke("context-plugins-reveal"),
   getLastDictationApp: () => ipcRenderer.invoke("get-last-dictation-app"),
   onToggleDictation: registerListener("toggle-dictation", (callback) => () => callback()),
   onToggleVoiceAgent: registerListener("toggle-voice-agent", (callback) => () => callback()),

@@ -3,7 +3,7 @@ import type { ReasoningConfig } from "../../BaseReasoningService";
 export interface ProviderContext {
   getApiKey(provider: string): Promise<string>;
   getSystemPrompt(agentName: string | null, config: ReasoningConfig): string;
-  getCustomDictionary(): string[];
+  getCustomDictionary(config?: ReasoningConfig): string[];
   getPreferredLanguage(): string;
   getUiLanguage(): string;
   callChatCompletionsApi(

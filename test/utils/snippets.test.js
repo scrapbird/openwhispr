@@ -15,6 +15,7 @@ const {
   getKeywordDictionaryWords,
   splitSharedDictionaryWords,
   toCloudDictionaryFields,
+  withContextWords,
   getCloudLlmDictionaryFields,
   resolveSnippetVariables,
   snippetLocale,
@@ -364,11 +365,64 @@ test("splitSharedDictionaryWords tells applied shared words from personal ones",
   assert.deepEqual(splitSharedDictionaryWords(words, settings), {
     personal: ["OpenWhispr", "sig"],
     shared: ["Kube", "Acme"],
+    context: [],
   });
   assert.deepEqual(splitSharedDictionaryWords(["a", "b"], { customDictionary: ["a", "b"] }), {
     personal: ["a", "b"],
     shared: [],
+    context: [],
   });
+});
+
+// A dictation's context plugin words are the lowest tier: after the user's own
+// and the team's words, under the shared caps, and quoted as data.
+test("context plugin words are the lowest, capped tier of a dictation's hints", () => {
+  const settings = withContextWords(
+    {
+      customDictionary: ["OpenWhispr"],
+      sharedDictionaryHints: { space: ["Kube"], workspace: [] },
+    },
+    ["openwhispr", "useAudioRecording", "Kube", "appInstructions.js"]
+  );
+  assert.deepEqual(getDictionaryHintTiers(settings), [
+    ["OpenWhispr"],
+    ["Kube"],
+    [],
+    ["useAudioRecording", "appInstructions.js"],
+  ]);
+  assert.deepEqual(getKeytermDictionaryWords(settings), [
+    "OpenWhispr",
+    "Kube",
+    "useAudioRecording",
+    "appInstructions.js",
+  ]);
+  const words = getLlmDictionaryWords(settings, { includeTriggers: true });
+  assert.deepEqual(splitSharedDictionaryWords(words, settings), {
+    personal: ["OpenWhispr"],
+    shared: ["Kube"],
+    context: ["useAudioRecording", "appInstructions.js"],
+  });
+  // The API has no field for them, so they ride as quoted shared hints.
+  assert.deepEqual(toCloudDictionaryFields(words, settings), {
+    customDictionary: ["OpenWhispr"],
+    sharedDictionary: ["Kube", "useAudioRecording", "appInstructions.js"],
+  });
+  // A full shared list leaves context words out of capped requests first.
+  const crowded = withContextWords(
+    {
+      customDictionary: [],
+      sharedDictionaryHints: {
+        space: Array.from({ length: MAX_SHARED_KEYTERMS }, (_, i) => `team${i}`),
+        workspace: [],
+      },
+    },
+    ["useAudioRecording"]
+  );
+  assert.equal(getKeytermDictionaryWords(crowded).includes("useAudioRecording"), false);
+  // No words: the settings themselves, so nothing else changes.
+  const plain = { customDictionary: ["a"] };
+  assert.equal(withContextWords(plain, []), plain);
+  assert.equal(getDictionaryHintTiers(plain).length, 3);
 });
 
 test("keyterms without shared words are the personal dictionary", () => {

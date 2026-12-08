@@ -7321,6 +7321,21 @@
       "addApp": "{{app}} hinzufügen",
       "cleanupOff": "Die Diktatbereinigung ist aus, daher werden App-Anweisungen nicht angewendet.",
       "cloudNotice": "Die Diktatbereinigung läuft über OpenWhispr Cloud, die App-Anweisungen noch nicht verwendet. Sie gelten, wenn die Bereinigung deinen eigenen API-Schlüssel oder ein lokales Modell nutzt."
+    },
+    "contextPlugins": {
+      "title": "Kontext-Plugins",
+      "description": "Programme, die du installierst und die beim Diktieren in den Apps, die sie nennen, Wörter und optional eine Bereinigungsanweisung hinzufügen, etwa die Dateinamen deines Projekts in einem Terminal. Neue Plugins sind zunächst aus.",
+      "enabled": "{{plugin}} verwenden",
+      "apps": "Apps: {{apps}}",
+      "command": "Führt aus:",
+      "windowTitlePermission": "Kann den Fenstertitel lesen.",
+      "invalid": "Die plugin.json dieses Plugins ist ungültig ({{code}}).",
+      "lastRunFailed": "Sein letzter Lauf hat keine Wörter geliefert ({{outcome}}).",
+      "cloud": "Kontextwörter an OpenWhispr Cloud senden",
+      "cloudHint": "Aus bleiben Kontextwörter auf diesem Computer und werden nur mit deinen eigenen API-Schlüsseln und lokalen Modellen genutzt. Plugin-Anweisungen gehen nie an OpenWhispr Cloud.",
+      "empty": "Noch keine Plugins. Lege einen Plugin-Ordner in {{folder}} ab und wähle dann Neu laden.",
+      "openFolder": "Plugin-Ordner öffnen",
+      "reload": "Neu laden"
     }
   },
   "productHelp": {

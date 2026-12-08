@@ -7321,6 +7321,21 @@
       "addApp": "Add {{app}}",
       "cleanupOff": "Dictation cleanup is off, so app instructions aren't applied.",
       "cloudNotice": "Dictation cleanup runs on OpenWhispr Cloud, which doesn't use app instructions yet. They apply when cleanup uses your own API key or a local model."
+    },
+    "contextPlugins": {
+      "title": "Context plugins",
+      "description": "Programs you install that add words, and optionally a cleanup instruction, while you dictate into the apps they name, such as your project's file names in a terminal. New plugins start switched off.",
+      "enabled": "Use {{plugin}}",
+      "apps": "Apps: {{apps}}",
+      "command": "Runs:",
+      "windowTitlePermission": "Can read the window title.",
+      "invalid": "This plugin's plugin.json isn't valid ({{code}}).",
+      "lastRunFailed": "Its last run didn't return words ({{outcome}}).",
+      "cloud": "Send context words to OpenWhispr Cloud",
+      "cloudHint": "Off keeps context words on this computer and with your own API keys and local models. Plugin instructions never go to OpenWhispr Cloud.",
+      "empty": "No plugins yet. Put a plugin folder in {{folder}}, then select Reload.",
+      "openFolder": "Open plugins folder",
+      "reload": "Reload"
     }
   },
   "productHelp": {

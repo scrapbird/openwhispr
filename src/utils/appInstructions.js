@@ -98,17 +98,28 @@ const CHROMIUM_WINDOW_CLASS = /chrome_widgetwin_\d+/g;
  * @returns {string | null} the rule's instruction
  */
 export function matchAppInstruction(rules, context) {
+  for (const rule of activeAppInstructions(rules)) {
+    if (appMatches(rule.match, context)) return rule.instruction.trim();
+  }
+  return null;
+}
+
+/**
+ * Whether any term names the app, as a whole token or phrase of its identity
+ * (app name, bundle id, executable or window class), never its window title.
+ * Shared with the context plugins' `match`.
+ * @param {string[]} terms
+ * @param {{ appSignature?: string } | null | undefined} context
+ */
+export function appMatches(terms, context) {
   const signature = String(context?.appSignature || "")
     .toLowerCase()
     .replace(CHROMIUM_WINDOW_CLASS, " ")
     .trim();
-  if (!signature) return null;
-  for (const rule of activeAppInstructions(rules)) {
-    if (rule.match.some((term) => termPattern(term).test(signature))) {
-      return rule.instruction.trim();
-    }
-  }
-  return null;
+  if (!signature || !Array.isArray(terms)) return false;
+  return terms.some(
+    (term) => typeof term === "string" && term.trim() && termPattern(term.trim()).test(signature)
+  );
 }
 
 /**

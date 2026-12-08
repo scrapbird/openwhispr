@@ -7344,6 +7344,21 @@
       "addApp": "Aggiungi {{app}}",
       "cleanupOff": "La pulizia della dettatura è disattivata, quindi le istruzioni per app non vengono applicate.",
       "cloudNotice": "La pulizia della dettatura viene eseguita su OpenWhispr Cloud, che non usa ancora le istruzioni per app. Si applicano quando la pulizia usa la tua chiave API o un modello locale."
+    },
+    "contextPlugins": {
+      "title": "Plugin di contesto",
+      "description": "Programmi che installi e che aggiungono parole, e facoltativamente un'istruzione di pulizia, mentre detti nelle app che nominano, come i nomi dei file del tuo progetto in un terminale. I nuovi plugin partono disattivati.",
+      "enabled": "Usa {{plugin}}",
+      "apps": "App: {{apps}}",
+      "command": "Esegue:",
+      "windowTitlePermission": "Può leggere il titolo della finestra.",
+      "invalid": "Il plugin.json di questo plugin non è valido ({{code}}).",
+      "lastRunFailed": "L'ultima esecuzione non ha restituito parole ({{outcome}}).",
+      "cloud": "Invia le parole di contesto a OpenWhispr Cloud",
+      "cloudHint": "Se disattivato, le parole di contesto restano su questo computer e si usano solo con le tue chiavi API e i modelli locali. Le istruzioni dei plugin non vanno mai a OpenWhispr Cloud.",
+      "empty": "Ancora nessun plugin. Metti una cartella di plugin in {{folder}}, poi seleziona Ricarica.",
+      "openFolder": "Apri la cartella dei plugin",
+      "reload": "Ricarica"
     }
   },
   "productHelp": {

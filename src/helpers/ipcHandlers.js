@@ -403,6 +403,8 @@ const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
 const { classifyToneAppCategory } = require("./toneAppCategories");
 const { matchAppInstruction, describeAppForRule } = require("../utils/appInstructions.js");
+const { normalizeEnabledContextPlugins } = require("../utils/contextPlugins.js");
+const { ContextPluginRunner } = require("./contextPluginRunner");
 const {
   DEFAULT_EXPECTED_SPEAKER_COUNT,
   EMBEDDING_VERSION,
@@ -1053,6 +1055,14 @@ class IPCHandlers {
       database: this.databaseManager,
       recommendedDir: path.join(__dirname, "skills", "recommended"),
     });
+    this.contextPlugins = new ContextPluginRunner({
+      rootDir: path.join(app.getPath("userData"), "context-plugins"),
+      logger: debugLogger,
+    });
+    // Context plugin runs by token: started at dictation start, collected by
+    // the renderer when a step of that dictation wants the words.
+    this._contextPluginRuns = new Map();
+    this._contextPluginRunSeq = 0;
     this.localModelDownloadStatus = new LocalModelDownloadStatus();
     this._retentionCleanupInterval = null;
     this._retentionSettings = { ...DEFAULT_RETENTION_SETTINGS }; // Synced from renderer
@@ -1969,6 +1979,26 @@ class IPCHandlers {
   _getDictionarySafe() {
     const { space, workspace } = this._sharedDictionaryHints;
     return [...this._getPersonalDictionarySafe(), ...space, ...workspace];
+  }
+
+  // Starts the enabled context plugins that name the dictation target's app,
+  // without waiting for them. Returns the run's token, or null when none runs.
+  _startContextPlugins(context, options) {
+    const enabled = normalizeEnabledContextPlugins(options?.contextPlugins);
+    if (!context || enabled.length === 0) return null;
+    const token = `ctx-${++this._contextPluginRunSeq}`;
+    const promise = this.contextPlugins
+      .run(enabled, context, {
+        getPid: () => this.selectionManager?.getTargetPid?.(),
+        language: typeof options?.language === "string" ? options.language : null,
+      })
+      .catch(() => ({ words: [], instruction: null, ran: 0 }));
+    // A run nobody collects (a cancelled dictation) is dropped after its plugins
+    // could no longer be running.
+    const expiry = setTimeout(() => this._contextPluginRuns.delete(token), 15000);
+    expiry.unref?.();
+    this._contextPluginRuns.set(token, { promise, expiry });
+    return token;
   }
 
   _getDictionaryHotwords() {
@@ -3068,18 +3098,47 @@ class IPCHandlers {
     // the Tone & Style category and the instruction of the first rule naming
     // the app. Only the instruction text (the user's own) reaches the
     // renderer; the app's identity is kept here for get-last-dictation-app.
-    ipcMain.handle("capture-dictation-app-context", async (_event, rules) => {
+    //
+    // Enabled context plugins matching the app start here too and run in the
+    // background; `contextToken` collects their words and instruction through
+    // await-dictation-context. The target's identity, title and pid go only
+    // to the plugins, never to the renderer.
+    ipcMain.handle("capture-dictation-app-context", async (_event, rules, options) => {
       const context = await this.selectionManager?.getTargetAppContext?.();
       if (context?.app) this.lastDictationApp = context.app;
       const category = classifyToneAppCategory(context);
       const instruction = matchAppInstruction(rules, context);
+      const contextToken = this._startContextPlugins(context, options);
       debugLogger.debug("Dictation app context", {
         category,
         hasAppInstruction: !!instruction,
+        hasContextPlugins: !!contextToken,
         hasWindowTitle: !!context?.windowTitle,
         hasUrlHost: !!context?.urlHost,
       });
-      return { category, instruction };
+      return { category, instruction, contextToken };
+    });
+
+    // A run's merged result, once every plugin finished or was killed at its
+    // deadline. One collection per run; an unknown token is no context.
+    ipcMain.handle("await-dictation-context", async (_event, token) => {
+      const run = this._contextPluginRuns.get(token);
+      if (!run) return null;
+      this._contextPluginRuns.delete(token);
+      clearTimeout(run.expiry);
+      const { words, instruction } = await run.promise;
+      return { words, instruction };
+    });
+
+    ipcMain.handle("context-plugins-list", async () => {
+      const entries = await this.contextPlugins.list();
+      return { root: this.contextPlugins.rootDir, plugins: entries };
+    });
+
+    ipcMain.handle("context-plugins-reveal", async () => {
+      await fs.promises.mkdir(this.contextPlugins.rootDir, { recursive: true });
+      const error = await shell.openPath(this.contextPlugins.rootDir);
+      return { success: !error };
     });
 
     // The app of the last dictation, for Settings' one-click "Add app" rule.

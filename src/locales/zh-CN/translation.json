@@ -7321,6 +7321,21 @@
       "addApp": "添加 {{app}}",
       "cleanupOff": "听写整理已关闭，因此不会应用按应用指令。",
       "cloudNotice": "听写整理在 OpenWhispr Cloud 上运行，Cloud 暂不支持按应用指令。使用你自己的 API 密钥或本地模型进行整理时，这些指令才会生效。"
+    },
+    "contextPlugins": {
+      "title": "上下文插件",
+      "description": "你安装的程序，在你向它们指定的应用中听写时添加词语，并可附带一条清理指令，例如终端中你项目的文件名。新插件默认关闭。",
+      "enabled": "使用 {{plugin}}",
+      "apps": "应用：{{apps}}",
+      "command": "运行：",
+      "windowTitlePermission": "可以读取窗口标题。",
+      "invalid": "此插件的 plugin.json 无效（{{code}}）。",
+      "lastRunFailed": "上次运行未返回词语（{{outcome}}）。",
+      "cloud": "将上下文词语发送到 OpenWhispr Cloud",
+      "cloudHint": "关闭后，上下文词语留在这台电脑上，只用于你自己的 API 密钥和本地模型。插件指令从不发送到 OpenWhispr Cloud。",
+      "empty": "还没有插件。把插件文件夹放到 {{folder}}，然后选择“重新加载”。",
+      "openFolder": "打开插件文件夹",
+      "reload": "重新加载"
     }
   },
   "productHelp": {

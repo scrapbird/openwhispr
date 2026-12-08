@@ -49,6 +49,7 @@ import { canStartDictation } from "../utils/dictationReadiness";
 import { recordCleanupFailure } from "../stores/cleanupFailureStore";
 import { subscribeAuthBoundary } from "../lib/authRequestContext";
 import { activeAppInstructions } from "../utils/appInstructions.js";
+import { normalizeEnabledContextPlugins } from "../utils/contextPlugins.js";
 
 // Maps a failed selection-replacement code to its `selectionEditing.*` toast
 // detail key; unlisted codes fall back to the generic "unavailable" message.
@@ -408,11 +409,13 @@ export const useAudioRecording = (toast, options = {}) => {
 
         // Tone & Style names the app being dictated into while the user speaks,
         // for cleanup and for a selection the assistant edits in place there;
-        // the same read matches the per-app cleanup instructions.
+        // the same read matches the per-app cleanup instructions and starts
+        // the context plugins that name the app.
         const captureSettings = getSettings();
         if (
           (captureSettings.toneStyleEnabled ||
-            activeAppInstructions(captureSettings.appInstructions).length > 0) &&
+            activeAppInstructions(captureSettings.appInstructions).length > 0 ||
+            normalizeEnabledContextPlugins(captureSettings.contextPlugins).length > 0) &&
           !translationRequested
         ) {
           audioManagerRef.current.beginToneStyleCapture();

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Prints the non-empty, non-comment lines of words.txt as {"words": [...]}.
+# The dictation context arrives on stdin; this plugin doesn't need it.
+cat > /dev/null
+exec node -e '
+const fs = require("fs");
+const words = fs.readFileSync("words.txt", "utf8").split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#"));
+process.stdout.write(JSON.stringify({ words }));
+'

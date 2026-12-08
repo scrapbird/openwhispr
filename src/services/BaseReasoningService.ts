@@ -1,7 +1,7 @@
 import { getCleanupSystemPrompt } from "../config/prompts";
 import { getSettings } from "../stores/settingsStore";
 import { resolveCleanupLanguage, type ChineseScriptTarget } from "../utils/chineseScript";
-import { getLlmDictionaryWords } from "../utils/snippets";
+import { getLlmDictionaryWords, withContextWords } from "../utils/snippets";
 import type { InferenceScope } from "../config/inferenceScopes";
 import type { DictationToneStyle } from "../config/toneStyle";
 import type { ScreenContextImage } from "../types/electron";
@@ -28,6 +28,12 @@ export interface ReasoningConfig {
    * into (BYOK and local cleanup; OpenWhispr Cloud ignores it).
    */
   appInstruction?: string | null;
+  /**
+   * Dictation cleanup only: this dictation's context plugin words, quoted as
+   * spelling hints after the user's own and shared words. The caller leaves
+   * them out where they may not go (OpenWhispr Cloud with its switch off).
+   */
+  contextWords?: string[] | null;
   /** Suffix-free prompt used when a screenshot-carrying request is retried text-only. */
   textOnlySystemPrompt?: string;
   language?: string;
@@ -54,8 +60,14 @@ export interface ReasoningConfig {
 export abstract class BaseReasoningService {
   protected isProcessing = false;
 
-  protected getCustomDictionary(): string[] {
-    return getLlmDictionaryWords(getSettings(), { includeTriggers: true });
+  // The settings a request's dictionary comes from: the store's, plus a
+  // dictation's context plugin words.
+  protected getDictionarySettings(config?: ReasoningConfig) {
+    return withContextWords(getSettings(), config?.contextWords);
+  }
+
+  protected getCustomDictionary(config?: ReasoningConfig): string[] {
+    return getLlmDictionaryWords(this.getDictionarySettings(config), { includeTriggers: true });
   }
 
   // Auto must remain auto here: zh-CN/zh-TW instructions make cleanup write its
@@ -71,12 +83,13 @@ export abstract class BaseReasoningService {
   protected getSystemPrompt(agentName: string | null, config: ReasoningConfig): string {
     return getCleanupSystemPrompt(
       agentName,
-      this.getCustomDictionary(),
+      this.getCustomDictionary(config),
       config.language ?? this.getPreferredLanguage(),
       this.getUiLanguage(),
       config.toneStyle,
       config.cleanupScript,
-      config.appInstruction
+      config.appInstruction,
+      this.getDictionarySettings(config)
     );
   }
 

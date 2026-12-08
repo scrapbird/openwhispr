@@ -7350,6 +7350,21 @@
       "addApp": "Ajouter {{app}}",
       "cleanupOff": "Le nettoyage de la dictée est désactivé, donc les instructions par app ne sont pas appliquées.",
       "cloudNotice": "Le nettoyage de la dictée s'exécute sur OpenWhispr Cloud, qui n'utilise pas encore les instructions par app. Elles s'appliquent lorsque le nettoyage utilise votre propre clé API ou un modèle local."
+    },
+    "contextPlugins": {
+      "title": "Plugins de contexte",
+      "description": "Des programmes que vous installez et qui ajoutent des mots, et éventuellement une instruction de nettoyage, quand vous dictez dans les apps qu'ils nomment, comme les noms de fichiers de votre projet dans un terminal. Les nouveaux plugins sont désactivés au départ.",
+      "enabled": "Utiliser {{plugin}}",
+      "apps": "Apps : {{apps}}",
+      "command": "Exécute :",
+      "windowTitlePermission": "Peut lire le titre de la fenêtre.",
+      "invalid": "Le plugin.json de ce plugin n'est pas valide ({{code}}).",
+      "lastRunFailed": "Sa dernière exécution n'a pas renvoyé de mots ({{outcome}}).",
+      "cloud": "Envoyer les mots de contexte à OpenWhispr Cloud",
+      "cloudHint": "Désactivé, les mots de contexte restent sur cet ordinateur et ne servent qu'avec vos propres clés API et modèles locaux. Les instructions des plugins ne vont jamais à OpenWhispr Cloud.",
+      "empty": "Aucun plugin pour l'instant. Placez un dossier de plugin dans {{folder}}, puis sélectionnez Recharger.",
+      "openFolder": "Ouvrir le dossier des plugins",
+      "reload": "Recharger"
     }
   },
   "productHelp": {

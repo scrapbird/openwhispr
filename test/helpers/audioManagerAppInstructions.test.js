@@ -138,6 +138,7 @@ test("dictation cleanup carries the instruction for the app it was captured in",
     assert.deepEqual(await style, {
       toneStyle: { appCategory: "other", tone: "formal" },
       appInstruction: null,
+      contextWords: [],
     });
   });
 

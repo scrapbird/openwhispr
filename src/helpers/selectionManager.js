@@ -242,6 +242,16 @@ class SelectionManager {
     };
   }
 
+  // The dictation target's process id, for context plugins: macOS's captured
+  // pid, the Linux window's pid. null when it can't be read.
+  async getTargetPid() {
+    if (this.platform === "darwin") return this.textEditMonitor?.lastTargetPid ?? null;
+    while (this._captureTargetPromise) {
+      await this._captureTargetPromise;
+    }
+    return this.lastTarget ? this._linuxTargetPid(this.lastTarget) : null;
+  }
+
   // X11 and KDE titles are read on demand rather than at capture, which also
   // runs before every paste.
   async _readWindowTitle(target) {

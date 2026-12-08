@@ -7321,6 +7321,21 @@
       "addApp": "新增 {{app}}",
       "cleanupOff": "聽寫整理已關閉，因此不會套用依應用程式指示。",
       "cloudNotice": "聽寫整理在 OpenWhispr Cloud 上執行，Cloud 尚不支援依應用程式指示。使用你自己的 API 金鑰或本機模型整理時，這些指示才會生效。"
+    },
+    "contextPlugins": {
+      "title": "內容外掛程式",
+      "description": "你安裝的程式，在你於它們指定的應用程式中聽寫時加入詞語，並可附帶一條清理指示，例如終端機中你專案的檔案名稱。新外掛程式預設為關閉。",
+      "enabled": "使用 {{plugin}}",
+      "apps": "應用程式：{{apps}}",
+      "command": "執行：",
+      "windowTitlePermission": "可以讀取視窗標題。",
+      "invalid": "此外掛程式的 plugin.json 無效（{{code}}）。",
+      "lastRunFailed": "上次執行未傳回詞語（{{outcome}}）。",
+      "cloud": "將內容詞語傳送到 OpenWhispr Cloud",
+      "cloudHint": "關閉後，內容詞語會留在這台電腦上，只用於你自己的 API 金鑰和本機模型。外掛程式指示絕不會傳送到 OpenWhispr Cloud。",
+      "empty": "目前還沒有外掛程式。把外掛程式資料夾放到 {{folder}}，然後選擇「重新載入」。",
+      "openFolder": "開啟外掛程式資料夾",
+      "reload": "重新載入"
     }
   },
   "productHelp": {

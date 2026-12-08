@@ -3,6 +3,7 @@ import { appendToneStyleSuffix, buildWritingStyleBlock } from "./prompts/toneSty
 import { appendAppInstructionSuffix } from "./prompts/appInstructions";
 import type { DictationToneStyle, ToneStyles, ToneAppCategory } from "./toneStyle";
 import type { ChineseScriptTarget } from "../utils/chineseScript";
+import type { DictionaryHintSettings } from "../utils/snippets";
 import { SOURCE_FIDELITY_RULE } from "../helpers/sourceFidelity.js";
 import {
   CONNECTOR_NAMES,
@@ -28,7 +29,8 @@ export function getCleanupSystemPrompt(
   uiLanguage?: string,
   toneStyle?: DictationToneStyle | null,
   cleanupScript?: ChineseScriptTarget,
-  appInstruction?: string | null
+  appInstruction?: string | null,
+  dictionarySettings?: DictionaryHintSettings
 ): string {
   const prompt = resolvePrompt("cleanup", {
     agentName,
@@ -36,6 +38,7 @@ export function getCleanupSystemPrompt(
     cleanupScript,
     customDictionary,
     uiLanguage,
+    dictionarySettings,
   });
   // A custom cleanup prompt is the user's own instruction, which the tone's
   // priority sentence would override; Cloud cleanup skips the tone the same way.
@@ -53,6 +56,7 @@ export interface CleanupSuffixOptions {
   toneStyle?: DictationToneStyle | null;
   cleanupScript?: ChineseScriptTarget;
   appInstruction?: string | null;
+  dictionarySettings?: DictionaryHintSettings;
 }
 
 /**

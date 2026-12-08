@@ -220,10 +220,28 @@ export function preservesSnippetExpansions(
   );
 }
 
-interface DictionaryHintSettings {
+export interface DictionaryHintSettings {
   customDictionary?: string[] | null;
   snippets?: Snippet[] | null;
   sharedDictionaryHints?: SharedHintWords | null;
+  /**
+   * Words a context plugin returned for this one dictation: the lowest tier,
+   * capped like shared words and quoted as data like them. Never part of the
+   * stored settings; see withContextWords.
+   */
+  contextWords?: string[] | null;
+}
+
+/**
+ * Settings carrying one dictation's context plugin words, for the dictation's
+ * own hint requests. Returns the settings unchanged when there are none.
+ */
+export function withContextWords<T extends DictionaryHintSettings>(
+  settings: T,
+  words: readonly string[] | null | undefined
+): T {
+  const list = wordList(words);
+  return list.length > 0 ? { ...settings, contextWords: list } : settings;
 }
 
 function wordList(value: unknown): string[] {
@@ -256,18 +274,23 @@ export function getPersonalDictionaryWords(
   return dictionary.filter((word) => !suppressedKeys.has(dictionaryWordKey(word)));
 }
 
+// The tiers below the personal one: space, workspace and, for a dictation with
+// context plugin words, those. A context tier is only there when it has words,
+// so lists without them are exactly what they always were.
 function sharedTiers(
   settings: DictionaryHintSettings | null | undefined,
   personal: string[]
-): [string[], string[]] {
+): string[][] {
   const seen = new Set(wordList(personal).map(dictionaryWordKey));
   const space = dedupeBelow(wordList(settings?.sharedDictionaryHints?.space), seen);
   const workspace = dedupeBelow(wordList(settings?.sharedDictionaryHints?.workspace), seen);
-  return [space, workspace];
+  const context = dedupeBelow(wordList(settings?.contextWords), seen);
+  return context.length > 0 ? [space, workspace, context] : [space, workspace];
 }
 
 /**
- * Hint words in priority order: [personal + snippet triggers, space, workspace].
+ * Hint words in priority order: [personal + snippet triggers, space, workspace,
+ * and this dictation's context plugin words when it has any].
  * Snippet triggers rank with personal words so they survive both the STT prompt
  * and the cleanup-model suffix. The personal tier is returned as saved (no
  * dedupe) so a list without shared words is exactly what it always was.
@@ -332,7 +355,7 @@ const charCount = (words: string[]) => words.reduce((total, word) => total + wor
 // limits. The first shared word that doesn't fit ends the fill, so priority
 // holds; one too long for any provider is dropped instead.
 function withSharedCapped(
-  [personal, space, workspace]: string[][],
+  [personal, ...shared]: string[][],
   {
     words,
     chars = Infinity,
@@ -345,7 +368,7 @@ function withSharedCapped(
   let sharedWords = 0;
   let sharedChars = 0;
   let keptChars = charCount(personal);
-  for (const word of [...space, ...workspace]) {
+  for (const word of shared.flat()) {
     if (word.length > maxWordLength) continue;
     if (
       sharedWords >= words ||
@@ -409,24 +432,30 @@ export function getLlmDictionaryWords(
 
 /**
  * Splits a dictionary word list into the user's own words (personal words and
- * snippet triggers) and the teammates' words it carries, so a prompt can quote
- * the shared ones as data. A word in both counts as personal, as dedupe does.
+ * snippet triggers), the teammates' words and this dictation's context plugin
+ * words it carries, so a prompt can quote the last two as data. A word in a
+ * higher tier counts there, as dedupe does.
  */
 export function splitSharedDictionaryWords(
   words: readonly string[],
   settings?: DictionaryHintSettings | null
-): { personal: string[]; shared: string[] } {
-  const [personalTier, space, workspace] = getDictionaryHintTiers(settings);
+): { personal: string[]; shared: string[]; context: string[] } {
+  const [personalTier, space = [], workspace = [], contextTier = []] =
+    getDictionaryHintTiers(settings);
   const personalKeys = new Set(personalTier.map(dictionaryWordKey));
   const sharedKeys = new Set([...space, ...workspace].map(dictionaryWordKey));
+  const contextKeys = new Set(contextTier.map(dictionaryWordKey));
   const personal: string[] = [];
   const shared: string[] = [];
+  const context: string[] = [];
   for (const word of words) {
     const key = dictionaryWordKey(word);
-    if (sharedKeys.has(key) && !personalKeys.has(key)) shared.push(word);
+    if (personalKeys.has(key)) personal.push(word);
+    else if (sharedKeys.has(key)) shared.push(word);
+    else if (contextKeys.has(key)) context.push(word);
     else personal.push(word);
   }
-  return { personal, shared };
+  return { personal, shared, context };
 }
 
 export interface CloudDictionaryFields {
@@ -444,9 +473,12 @@ export function toCloudDictionaryFields(
   words: readonly string[],
   settings?: DictionaryHintSettings | null
 ): CloudDictionaryFields {
-  const { personal, shared } = splitSharedDictionaryWords(words, settings);
-  return shared.length > 0
-    ? { customDictionary: personal, sharedDictionary: shared }
+  const { personal, shared, context } = splitSharedDictionaryWords(words, settings);
+  // The API has no field of its own for context plugin words; they are data
+  // from outside the user's lists, so they ride with the shared words.
+  const quoted = [...shared, ...context];
+  return quoted.length > 0
+    ? { customDictionary: personal, sharedDictionary: quoted }
     : { customDictionary: personal };
 }
 

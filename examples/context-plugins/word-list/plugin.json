@@ -1,0 +1,7 @@
+{
+  "id": "word-list",
+  "name": "Word list",
+  "description": "Adds the words in words.txt while you dictate into a terminal.",
+  "match": ["ghostty", "com.mitchellh.ghostty", "org.kde.konsole", "com.apple.Terminal"],
+  "command": ["./run"]
+}

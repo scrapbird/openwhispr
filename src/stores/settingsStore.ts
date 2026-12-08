@@ -27,6 +27,7 @@ import type { CalendarAccount, MicrosoftCalendarAccount } from "../types/calenda
 import { normalizeEmailDraftTarget, type EmailDraftTargetSetting } from "../utils/emailDraftTarget";
 import { normalizeToneStyles, type ToneStyles } from "../config/toneStyle";
 import { normalizeAppInstructions } from "../utils/appInstructions.js";
+import { normalizeEnabledContextPlugins } from "../utils/contextPlugins.js";
 import type { AppInstructionRule } from "../config/prompts/appInstructions";
 import { PROMPT_KIND_LIST, type PromptKind } from "../config/prompts/registry";
 import { sweepRetiredPromptOverrides } from "../config/retiredPrompts";
@@ -583,6 +584,7 @@ const BOOLEAN_SETTINGS = new Set([
   "autoGenerateNoteTitle",
   "useCleanupModel",
   "toneStyleEnabled",
+  "contextPluginsCloud",
   "useDictationAgent",
   "keepLocalModelLoaded",
   "voiceAgentScreenContext",
@@ -1337,6 +1339,10 @@ export interface SettingsState
   toneStyles: ToneStyles;
   /** Per-app cleanup instructions, in match order (first match wins). */
   appInstructions: AppInstructionRule[];
+  /** Ids of the context plugins switched on (folders in userData/context-plugins). */
+  contextPlugins: string[];
+  /** Whether context plugin words may go to OpenWhispr Cloud as dictionary hints. */
+  contextPluginsCloud: boolean;
   useDictationAgentVisionModel: boolean;
   dictationAgentVisionMode: InferenceMode;
   dictationAgentVisionProvider: string;
@@ -1371,6 +1377,8 @@ export interface SettingsState
   setToneStyleEnabled: (value: boolean) => void;
   setToneStyles: (styles: ToneStyles) => void;
   setAppInstructions: (rules: AppInstructionRule[]) => void;
+  setContextPlugins: (ids: string[]) => void;
+  setContextPluginsCloud: (value: boolean) => void;
   setEmailDraftTarget: (value: EmailDraftTargetSetting) => void;
   setDefaultSummaryTemplateId: (clientId: string) => void;
   setUseDictationAgentVisionModel: (value: boolean) => void;
@@ -2356,6 +2364,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   toneStyleEnabled: readBoolean("toneStyleEnabled", false),
   toneStyles: normalizeToneStyles(readString("toneStyles", "")),
   appInstructions: normalizeAppInstructions(readString("appInstructions", "")),
+  contextPlugins: normalizeEnabledContextPlugins(readString("contextPlugins", "")),
+  contextPluginsCloud: readBoolean("contextPluginsCloud", true),
   useDictationAgentVisionModel: readBoolean("useDictationAgentVisionModel", false),
   // Cloud already vision-routes screenshot commands, so the override is BYOK-only.
   dictationAgentVisionMode: "providers" as InferenceMode,
@@ -2411,6 +2421,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (isBrowser) localStorage.setItem("appInstructions", JSON.stringify(normalized));
     useSettingsStore.setState({ appInstructions: normalized });
   },
+  setContextPlugins: (ids) => {
+    const normalized = normalizeEnabledContextPlugins(ids);
+    if (isBrowser) localStorage.setItem("contextPlugins", JSON.stringify(normalized));
+    useSettingsStore.setState({ contextPlugins: normalized });
+  },
+  setContextPluginsCloud: createBooleanSetter("contextPluginsCloud"),
   setUseDictationAgentVisionModel: createBooleanSetter("useDictationAgentVisionModel"),
   setDictationAgentVisionProvider: createStringSetter("dictationAgentVisionProvider"),
   setDictationAgentVisionModel: createStringSetter("dictationAgentVisionModel"),
@@ -4963,6 +4979,8 @@ export async function initializeSettings(): Promise<void> {
       value = normalizeToneStyles(newValue);
     } else if (key === "appInstructions") {
       value = normalizeAppInstructions(newValue);
+    } else if (key === "contextPlugins") {
+      value = normalizeEnabledContextPlugins(newValue);
     } else {
       value = newValue;
     }

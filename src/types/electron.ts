@@ -6,6 +6,7 @@ import type { TinfoilCatalogModel } from "../models/tinfoilModels";
 import type { UsageResponse } from "../lib/usageStore";
 import type { DictationTone, ToneAppCategory } from "../config/toneStyle";
 import type { AppInstructionRule } from "../config/prompts/appInstructions";
+import type { ContextPluginEntry } from "./contextPlugins";
 import type { EffectivePolicySnapshot } from "./policy";
 import type { SplitLiveSpeakers } from "../utils/transcriptSpeakerState";
 import type { EnterpriseAudioSetupContext, EnterpriseAudioTestLink } from "./enterpriseAudio";
@@ -2001,8 +2002,18 @@ declare global {
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
       captureDictationAppContext?: (
-        rules: AppInstructionRule[]
-      ) => Promise<{ category: ToneAppCategory; instruction: string | null }>;
+        rules: AppInstructionRule[],
+        options?: { contextPlugins?: string[]; language?: string | null }
+      ) => Promise<{
+        category: ToneAppCategory;
+        instruction: string | null;
+        contextToken?: string | null;
+      }>;
+      awaitDictationContext?: (
+        token: string
+      ) => Promise<{ words: string[]; instruction: string | null } | null>;
+      listContextPlugins?: () => Promise<{ root: string; plugins: ContextPluginEntry[] }>;
+      revealContextPlugins?: () => Promise<{ success: boolean }>;
       getLastDictationApp?: () => Promise<{ label: string; match: string[] } | null>;
       onToggleDictation: (callback: () => void) => () => void;
       onToggleVoiceAgent?: (callback: () => void) => () => void;

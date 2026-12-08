@@ -7344,6 +7344,21 @@
       "addApp": "Añadir {{app}}",
       "cleanupOff": "La limpieza del dictado está desactivada, así que las instrucciones por app no se aplican.",
       "cloudNotice": "La limpieza del dictado se ejecuta en OpenWhispr Cloud, que todavía no usa las instrucciones por app. Se aplican cuando la limpieza usa tu propia clave de API o un modelo local."
+    },
+    "contextPlugins": {
+      "title": "Plugins de contexto",
+      "description": "Programas que instalas y que añaden palabras, y opcionalmente una instrucción de limpieza, mientras dictas en las apps que nombran, como los nombres de archivo de tu proyecto en una terminal. Los plugins nuevos empiezan desactivados.",
+      "enabled": "Usar {{plugin}}",
+      "apps": "Apps: {{apps}}",
+      "command": "Ejecuta:",
+      "windowTitlePermission": "Puede leer el título de la ventana.",
+      "invalid": "El plugin.json de este plugin no es válido ({{code}}).",
+      "lastRunFailed": "Su última ejecución no devolvió palabras ({{outcome}}).",
+      "cloud": "Enviar palabras de contexto a OpenWhispr Cloud",
+      "cloudHint": "Si lo desactivas, las palabras de contexto se quedan en este ordenador y solo se usan con tus propias claves de API y modelos locales. Las instrucciones de los plugins nunca van a OpenWhispr Cloud.",
+      "empty": "Todavía no hay plugins. Pon una carpeta de plugin en {{folder}} y selecciona Recargar.",
+      "openFolder": "Abrir carpeta de plugins",
+      "reload": "Recargar"
     }
   },
   "productHelp": {

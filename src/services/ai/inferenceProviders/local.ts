@@ -1,7 +1,8 @@
 import type { InferenceProvider } from "./types";
 import { appendCleanupSuffixes, wrapCleanupTranscript } from "../../../config/prompts";
 import { getCleanupPromptProfile, runProfiledCleanup } from "../../../config/cleanupPromptProfiles";
-import { useSettingsStore } from "../../../stores/settingsStore";
+import { getSettings, useSettingsStore } from "../../../stores/settingsStore";
+import { withContextWords } from "../../../utils/snippets";
 import logger from "../../../utils/logger";
 import { buildLocalInferenceError } from "../../../utils/localInferenceError";
 
@@ -26,7 +27,8 @@ export const localProvider: InferenceProvider = {
     if (profile) {
       const systemPrompt = profile.appendsCleanupSuffixes
         ? appendCleanupSuffixes(profile.systemPrompt, {
-            customDictionary: ctx.getCustomDictionary(),
+            customDictionary: ctx.getCustomDictionary(config),
+            dictionarySettings: withContextWords(getSettings(), config.contextWords),
             language: ctx.getPreferredLanguage(),
             uiLanguage: ctx.getUiLanguage(),
             toneStyle: config.toneStyle,

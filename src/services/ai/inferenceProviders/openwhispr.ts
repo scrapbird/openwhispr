@@ -1,9 +1,23 @@
-import type { InferenceProvider } from "./types";
+import type { InferenceProvider, ProviderCallParams } from "./types";
 import { INFERENCE_SCOPES } from "../../../config/inferenceScopes";
 import { withSessionRefresh } from "../../../lib/auth";
 import { getSettings } from "../../../stores/settingsStore";
 import logger from "../../../utils/logger";
-import { toCloudDictionaryFields } from "../../../utils/snippets";
+import { toCloudDictionaryFields, withContextWords } from "../../../utils/snippets";
+
+// Context plugin words reach OpenWhispr Cloud only while its switch is on;
+// they ride as quoted spelling hints beside the teammates' words.
+function cloudDictionaryFields(
+  config: ProviderCallParams["config"],
+  ctx: ProviderCallParams["ctx"]
+) {
+  const settings = getSettings();
+  const contextConfig = settings.contextPluginsCloud ? config : { ...config, contextWords: null };
+  return toCloudDictionaryFields(
+    ctx.getCustomDictionary(contextConfig),
+    withContextWords(settings, contextConfig.contextWords)
+  );
+}
 
 export const openwhisprProvider: InferenceProvider = {
   id: "openwhispr",
@@ -33,7 +47,7 @@ export const openwhisprProvider: InferenceProvider = {
     const result = await withSessionRefresh(async () => {
       const res = await window.electronAPI?.cloudReason?.(text, {
         agentName,
-        ...toCloudDictionaryFields(ctx.getCustomDictionary(), getSettings()),
+        ...cloudDictionaryFields(config, ctx),
         customPrompt,
         systemPrompt: config.systemPrompt,
         requestPurpose: config.requiresAgent ? "agent" : undefined,

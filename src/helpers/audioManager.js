@@ -168,6 +168,7 @@ import { resolveDictationTranslationInference } from "./dictationTranslationInfe
 import { resolvePrompt, appendScreenContextSuffix } from "../config/prompts";
 import { resolveDictationToneStyle } from "../config/toneStyle";
 import { activeAppInstructions } from "../utils/appInstructions.js";
+import { normalizeEnabledContextPlugins } from "../utils/contextPlugins.js";
 import { selectionEditToneSentence } from "../config/prompts/toneStyle";
 import { syncService } from "../services/SyncService.js";
 import { evaluateFinishedRecording, withSalvageWarning } from "./recordingValidation";
@@ -206,9 +207,13 @@ import {
   getCloudLlmDictionaryFields,
   getKeywordDictionaryWords,
   getLlmDictionaryWords,
+  withContextWords,
   MAX_SHARED_KEYTERMS,
 } from "../utils/snippets";
 import { sanitizeElevenLabsKeyterms } from "../utils/elevenLabsKeyterms.js";
+
+// A dictation with no context plugin results (or none running).
+const EMPTY_DICTATION_CONTEXT = Object.freeze({ words: Object.freeze([]), instruction: null });
 import { SCRIBE_SILENCE_MARKER } from "../utils/scribeSilence.js";
 import { normalizeAgentSelectionContext } from "../utils/agentSelectionContext";
 import { getAgentName } from "../utils/agentName";
@@ -999,6 +1004,7 @@ class AudioManager {
     this.screenContextPromise = null;
     this.toneStylePromise = null;
     this.appInstructionPromise = null;
+    this.dictationContext = EMPTY_DICTATION_CONTEXT;
     this.lastToneAppCategory = null;
     this.toneStyleStartDeadline = 0;
     this.selectionCapturePromise = null;
@@ -1082,7 +1088,7 @@ class AudioManager {
   // and Gemini routes keep the HEAD of an over-long prompt, which opens with
   // shared words.
   getCustomDictionaryPromptTiers(maxChars, sharedLimits) {
-    const settings = getSettings();
+    const settings = this.transcriptionHintSettings();
     const tiers = getDictionaryHintTiers(settings);
     if (maxChars !== undefined) return selectDictionaryPromptTiers(tiers, maxChars, sharedLimits);
     const scriptBias = this.getWhisperPrompt(settings, null);
@@ -1290,6 +1296,7 @@ class AudioManager {
     this.screenContextPromise = null;
     this.toneStylePromise = null;
     this.appInstructionPromise = null;
+    this.dictationContext = EMPTY_DICTATION_CONTEXT;
     // Same for a prefetched selection: bounded to one recording, so a read taken
     // in an earlier app can never be edited in place by this command.
     this.selectionCapturePromise = null;
@@ -1349,17 +1356,25 @@ class AudioManager {
     }
   }
 
-  // Kicked off at dictation start while Tone & Style is on or an app
-  // instruction is set, so the target app is classified (and matched against
-  // the per-app cleanup instructions, in the main process) while the user
-  // speaks. Only a dictation that captured its app gets a tone or an app
-  // instruction: a retried or re-run transcription has no target.
+  // Kicked off at dictation start while Tone & Style is on, an app instruction
+  // is set or a context plugin is switched on, so the target app is
+  // classified (and matched against the per-app cleanup instructions and the
+  // context plugins, in the main process) while the user speaks. Only a
+  // dictation that captured its app gets a tone, an app instruction or
+  // context words: a retried or re-run transcription has no target.
   beginToneStyleCapture() {
     const api = window.electronAPI;
-    const rules = activeAppInstructions(getSettings().appInstructions);
+    const settings = getSettings();
+    const rules = activeAppInstructions(settings.appInstructions);
+    const contextPlugins = normalizeEnabledContextPlugins(settings.contextPlugins);
     const capture =
-      rules.length > 0 && api?.captureDictationAppContext
-        ? (api.captureDictationAppContext(rules)?.catch(() => null) ?? null)
+      (rules.length > 0 || contextPlugins.length > 0) && api?.captureDictationAppContext
+        ? (api
+            .captureDictationAppContext(rules, {
+              contextPlugins,
+              language: settings.preferredLanguage || null,
+            })
+            ?.catch(() => null) ?? null)
         : null;
     this.toneStylePromise = capture
       ? capture.then((result) => result?.category ?? null)
@@ -1371,9 +1386,60 @@ class AudioManager {
             : null
         )
       : null;
+    this.dictationContext = capture
+      ? this.collectDictationContext(capture)
+      : EMPTY_DICTATION_CONTEXT;
     // An Orukeet start waits at most 250 ms from here for the app, so the wait
     // overlaps the mic opening instead of delaying the start cue after it.
     this.toneStyleStartDeadline = performance.now() + 250;
+  }
+
+  // Context plugin results arrive in the background, up to the plugins' 3 s
+  // deadline. Nothing waits for them: each step of this dictation reads the
+  // words that have arrived by the time it runs (a streaming session at its
+  // start, batch transcription at stop, cleanup when it begins). The holder
+  // belongs to this dictation, so a late result never reaches the next one.
+  collectDictationContext(capture) {
+    const holder = { words: [], instruction: null };
+    const api = window.electronAPI;
+    void capture
+      .then((result) =>
+        result?.contextToken ? api?.awaitDictationContext?.(result.contextToken) : null
+      )
+      .then((context) => {
+        if (!context) return;
+        holder.words = Array.isArray(context.words)
+          ? context.words.filter((word) => typeof word === "string")
+          : [];
+        holder.instruction =
+          typeof context.instruction === "string" && context.instruction.trim()
+            ? context.instruction
+            : null;
+        logger.logReasoning("CONTEXT_PLUGINS", {
+          words: holder.words.length,
+          hasInstruction: !!holder.instruction,
+        });
+      })
+      .catch(() => {});
+    return holder;
+  }
+
+  // Settings for a Cloud cleanup request carrying words consumeAppStyle took.
+  cloudContextSettings(settings, contextWords) {
+    return withContextWords(settings, settings.contextPluginsCloud === false ? [] : contextWords);
+  }
+
+  // This dictation's context plugin words for a request: none for OpenWhispr
+  // Cloud while its switch is off.
+  dictationContextWords({ cloud = false } = {}) {
+    if (cloud && getSettings().contextPluginsCloud === false) return [];
+    return (this.dictationContext ?? EMPTY_DICTATION_CONTEXT).words;
+  }
+
+  // The settings a dictation's own hint requests read: the store's, plus the
+  // context plugin words that may go where the request goes.
+  dictationHintSettings(settings = getSettings(), { cloud = false } = {}) {
+    return withContextWords(settings, this.dictationContextWords({ cloud }));
   }
 
   // Consumed by the cleanup route, and by an agent command's rewrite of the
@@ -1413,12 +1479,19 @@ class AudioManager {
 
   // Both come from the one capture, so they are read side by side and a hung
   // capture costs one guard, not two.
+  //
+  // A context plugin's instruction follows the user's own rule in the same
+  // block; its words ride as `contextWords`, which the caller drops for Cloud
+  // cleanup while its switch is off.
   async consumeAppStyle() {
-    const [toneStyle, appInstruction] = await Promise.all([
+    const [toneStyle, ruleInstruction] = await Promise.all([
       this.consumeToneStyle(),
       this.consumeAppInstruction(),
     ]);
-    return { toneStyle, appInstruction };
+    const context = this.dictationContext ?? EMPTY_DICTATION_CONTEXT;
+    const appInstruction =
+      [ruleInstruction, context.instruction].filter(Boolean).join("\n\n") || null;
+    return { toneStyle, appInstruction, contextWords: context.words };
   }
 
   // An agent-route failure pastes the spoken command verbatim into the focused
@@ -4408,10 +4481,10 @@ class AudioManager {
       this._noteCleanupRoute(settings, route);
       // A cancelled upload can still resolve after the next dictation started;
       // reading the tone then would take that dictation's app.
-      const { toneStyle, appInstruction } =
+      const { toneStyle, appInstruction, contextWords } =
         route.kind === "cleanup" && !wasCancelled()
           ? await this.consumeAppStyle()
-          : { toneStyle: null, appInstruction: null };
+          : { toneStyle: null, appInstruction: null, contextWords: [] };
 
       try {
         if (route.kind === "agent") {
@@ -4435,7 +4508,7 @@ class AudioManager {
               agentName,
               promptMode: "cleanup",
               purpose: "cleanup",
-              ...getCloudLlmDictionaryFields(settings),
+              ...getCloudLlmDictionaryFields(this.cloudContextSettings(settings, contextWords)),
               customPrompt,
               ...toneStyle,
               ...context,
@@ -4474,7 +4547,7 @@ class AudioManager {
               processedText,
               effectiveModel,
               agentName,
-              { ...route.config, toneStyle, appInstruction },
+              { ...route.config, toneStyle, appInstruction, contextWords },
               {
                 wasCancelled,
                 onScriptHandled: () => {
@@ -4575,7 +4648,14 @@ class AudioManager {
   }
 
   getKeyterms() {
-    return getKeytermDictionaryWords(getSettings());
+    return getKeytermDictionaryWords(this.transcriptionHintSettings());
+  }
+
+  // Hint settings for this dictation's transcription request: with its context
+  // plugin words, unless it goes to OpenWhispr Cloud with their switch off.
+  transcriptionHintSettings(settings = getSettings()) {
+    const cloud = !settings.useLocalWhisper && settings.cloudTranscriptionMode === "openwhispr";
+    return this.dictationHintSettings(settings, { cloud });
   }
 
   async processWithOpenAIAPI(audioBlob, metadata = {}, wasCancelled = neverCancelled) {
@@ -4833,7 +4913,7 @@ class AudioManager {
       // keyword cap.
       const usesKeywords = usesTranscriptionKeywords(model);
       const keywordDictionary = usesKeywords
-        ? getKeywordDictionaryWords(apiSettings).join(", ") || null
+        ? getKeywordDictionaryWords(this.transcriptionHintSettings(apiSettings)).join(", ") || null
         : null;
 
       // Prompt budgets follow each provider's real limit (see dictionaryPromptCap):
@@ -5774,7 +5854,7 @@ class AudioManager {
       return undefined;
     return {
       agentName: getAgentName() || "",
-      ...getCloudLlmDictionaryFields(settings),
+      ...getCloudLlmDictionaryFields(this.dictationHintSettings(settings, { cloud: true })),
       customPrompt: this.getCustomPrompt(),
       ...(this.cleanupTakesTone(settings)
         ? resolveDictationToneStyle(settings.toneStyles, appCategory)
@@ -6786,6 +6866,7 @@ class AudioManager {
     this.screenContextPromise = null;
     this.toneStylePromise = null;
     this.appInstructionPromise = null;
+    this.dictationContext = EMPTY_DICTATION_CONTEXT;
     this.selectionCapturePromise = null;
   }
 
@@ -7304,10 +7385,10 @@ class AudioManager {
       }
       this._noteCleanupRoute(stSettings, route);
       const isCloudCleanup = isCloudCleanupMode();
-      const { toneStyle, appInstruction } =
+      const { toneStyle, appInstruction, contextWords } =
         route.kind === "cleanup"
           ? await this.consumeAppStyle()
-          : { toneStyle: null, appInstruction: null };
+          : { toneStyle: null, appInstruction: null, contextWords: [] };
 
       try {
         if (route.kind === "agent") {
@@ -7353,7 +7434,9 @@ class AudioManager {
                   agentName,
                   promptMode: "cleanup",
                   purpose: "cleanup",
-                  ...getCloudLlmDictionaryFields(stSettings),
+                  ...getCloudLlmDictionaryFields(
+                    this.cloudContextSettings(stSettings, contextWords)
+                  ),
                   customPrompt,
                   ...toneStyle,
                   ...context,
@@ -7400,7 +7483,7 @@ class AudioManager {
               finalText,
               effectiveModel,
               agentName,
-              { ...route.config, toneStyle, appInstruction },
+              { ...route.config, toneStyle, appInstruction, contextWords },
               {
                 wasCancelled,
                 onScriptHandled: () => {
