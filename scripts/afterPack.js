@@ -311,6 +311,32 @@ function verifyWindowsFastPaste(binDir) {
   }
 }
 
+// compile:linux-paste only warns when headers are missing, and without
+// atspi-2/gio-2.0 it builds a helper with no AT-SPI or portal support. On
+// GNOME Wayland that helper is the only way to read the dictation target
+// (--atspi-target): without it there is no target, so Tone & Style reads every
+// app as "other", per-app instructions and context plugins never match, and
+// paste loses the portal path. The capability strings are compiled in only
+// with that support, so check the bytes rather than running the binary, which
+// may be for another architecture.
+const LINUX_FAST_PASTE_CAPABILITIES = ["atspi-selection-v1", "portal-keysym-v1"];
+
+function verifyLinuxFastPaste(binDir) {
+  const helperPath = path.join(binDir, "linux-fast-paste");
+  if (!fs.existsSync(helperPath)) {
+    throw new Error(
+      `afterPack: missing ${helperPath} — run npm run compile:linux-paste with libx11-dev, libxtst-dev, libatspi2.0-dev and libglib2.0-dev installed; GNOME and KDE Wayland would have no dictation target or portal paste`
+    );
+  }
+  const bytes = fs.readFileSync(helperPath);
+  const missing = LINUX_FAST_PASTE_CAPABILITIES.filter((name) => !bytes.includes(name));
+  if (missing.length > 0) {
+    throw new Error(
+      `afterPack: ${helperPath} was built without ${missing.join(", ")} — install libatspi2.0-dev and libglib2.0-dev, then run npm run compile:linux-paste; GNOME and KDE Wayland would have no dictation target or portal paste`
+    );
+  }
+}
+
 // whisper-server's ggml_backend_load_all() loads every ggml library in its own
 // folder. llama.cpp's, built against another ggml version, abort it at startup
 // on Windows (1.12.1), so they belong in bin/llama (download-llama-server.js).
@@ -384,6 +410,10 @@ function verifyUnpackedBinaries(context) {
     verifyWindowsLlamaRuntime(binDir);
   }
 
+  if (context.electronPlatformName === "linux") {
+    verifyLinuxFastPaste(path.join(resolveResourcesDir(context), "bin"));
+  }
+
   console.log("  afterPack: verified unpacked bundled binaries");
 }
 
@@ -430,6 +460,7 @@ exports.default = async function (context) {
 exports.verifyWindowsOnnxRuntimePrivatized = verifyWindowsOnnxRuntimePrivatized;
 exports.verifyWindowsKeyListener = verifyWindowsKeyListener;
 exports.verifyWindowsFastPaste = verifyWindowsFastPaste;
+exports.verifyLinuxFastPaste = verifyLinuxFastPaste;
 exports.verifyNoGgmlBesideWhisperServer = verifyNoGgmlBesideWhisperServer;
 exports.verifyWindowsLlamaRuntime = verifyWindowsLlamaRuntime;
 exports.verifyRegistryPinned = verifyRegistryPinned;
