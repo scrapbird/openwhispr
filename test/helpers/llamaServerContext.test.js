@@ -1455,3 +1455,19 @@ test("an early unknown port owner doesn't decide a later llama timeout", async (
   assert.ok(healthChecks >= 2);
   assert.equal(manager.process, null);
 });
+
+test("Vulkan rungs keep the model on one GPU; CPU rungs get no GPU flags", async () => {
+  const seen = [];
+  const { manager, baseArgs, options } = makeLadder((attempt, args) => {
+    seen.push({ binary: attempt.binary, args });
+    return attempt.binary === BINARIES.vulkan;
+  });
+  await manager._startWithGpuFallback(BINARIES, baseArgs, options, []);
+  const vulkan = seen.filter(({ binary }) => binary === BINARIES.vulkan);
+  assert.ok(vulkan.length > 0);
+  for (const { args } of vulkan) {
+    assert.equal(args[args.indexOf("--split-mode") + 1], "none");
+  }
+  const cpu = seen.find(({ binary }) => binary === BINARIES.cpu);
+  assert.equal(cpu.args.includes("--split-mode"), false);
+});

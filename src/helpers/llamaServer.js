@@ -611,7 +611,19 @@ class LlamaServerManager {
 
   async _startWithGpuFallback(binaryPaths, baseArgs, options, draftArgs = []) {
     const generation = this.stopGeneration;
-    const gpuArgs = [...baseArgs, "--n-gpu-layers", String(options.gpuLayers ?? 99)];
+    // One GPU, the first Vulkan lists (discrete cards come first). By default
+    // llama.cpp splits layers across every Vulkan device, and on a machine with
+    // two cards Flash Attention fell back to the CPU: a 900-token cleanup
+    // prompt took 28.9 s to prefill split across an RTX 4070 SUPER and a
+    // 3060 Ti, 0.22 s on the 4070 alone, and generation went from 18 to 110
+    // tokens/s. With one GPU this changes nothing.
+    const gpuArgs = [
+      ...baseArgs,
+      "--n-gpu-layers",
+      String(options.gpuLayers ?? 99),
+      "--split-mode",
+      "none",
+    ];
     const cpuArgs = baseArgs;
     const hasDraft = draftArgs.length > 0;
     const requestedContext = options.contextSize || DEFAULT_CONTEXT_SIZE;
