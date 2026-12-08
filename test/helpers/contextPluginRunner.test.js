@@ -152,6 +152,24 @@ test("a timeout also ends what the plugin started", { skip: !POSIX }, async (t) 
   assert.throws(() => process.kill(pid, 0), "the plugin's child process is gone");
 });
 
+test(
+  "a symlinked plugin folder is listed and runs from where it lives",
+  { skip: !POSIX },
+  async (t) => {
+    const root = makeRoot(t);
+    const elsewhere = makeRoot(t);
+    addPlugin(elsewhere, "linked", `echo '{"words":["dotfiles"]}'`);
+    fs.symlinkSync(path.join(elsewhere, "linked"), path.join(root, "linked"));
+    fs.symlinkSync(path.join(elsewhere, "missing"), path.join(root, "dangling"));
+    const { instance } = runner(root);
+    assert.deepEqual(
+      (await instance.list()).map((entry) => entry.id),
+      ["linked"]
+    );
+    assert.deepEqual((await instance.run(["linked"], ghostty)).words, ["dotfiles"]);
+  }
+);
+
 test("a command that resolves outside its folder is refused", { skip: !POSIX }, async (t) => {
   const root = makeRoot(t);
   const outside = path.join(root, "outside.sh");

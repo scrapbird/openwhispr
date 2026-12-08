@@ -94,9 +94,19 @@ class ContextPluginRunner {
     } catch {
       return [];
     }
-    const folders = entries
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-      .map((entry) => entry.name)
+    // A plugin folder may be a symlink (dotfiles link theirs in); one that
+    // doesn't lead to a directory isn't a plugin.
+    const isFolder = async (entry) => {
+      if (entry.name.startsWith(".")) return false;
+      if (entry.isDirectory()) return true;
+      if (!entry.isSymbolicLink()) return false;
+      const stat = await fs.promises.stat(path.join(this.rootDir, entry.name)).catch(() => null);
+      return !!stat?.isDirectory();
+    };
+    const checked = await Promise.all(entries.map(async (entry) => [entry, await isFolder(entry)]));
+    const folders = checked
+      .filter(([, folder]) => folder)
+      .map(([entry]) => entry.name)
       .sort()
       .slice(0, CONTEXT_PLUGIN_LIMITS.plugins);
     return Promise.all(folders.map((folder) => this._read(folder)));
