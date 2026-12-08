@@ -12,6 +12,7 @@ import { TONE_APP_CATEGORIES, TONE_OPTIONS, type ToneStyles } from "../../config
 import { AppMarkStack } from "../toneStyle/toneStyleVisuals";
 import { CATEGORY_APP_MARKS } from "../toneStyle/appMarks";
 import { dictationCleanupHasModel, turnOnDictationCleanup } from "../toneStyle/dictationCleanup";
+import AppInstructionsSection from "./AppInstructionsSection";
 
 interface ToneStyleSectionProps {
   onOpenCleanupSettings: () => void;
@@ -149,6 +150,9 @@ export default function ToneStyleSection({ onOpenCleanupSettings }: ToneStyleSec
           </Button>
         </div>
       </div>
+
+      {/* Per-app instructions work whether or not the tones are on. */}
+      <AppInstructionsSection />
     </div>
   );
 }

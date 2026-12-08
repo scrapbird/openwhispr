@@ -7303,6 +7303,24 @@
       "turnOnCleanup": "開啟文字整理",
       "enabled": "啟用語氣與聲音",
       "enabledDescription": "文字整理、助理和聊天會為每類應用程式使用你的語氣。關閉時使用標準語氣。"
+    },
+    "appInstructions": {
+      "title": "依應用程式指示",
+      "description": "為特定應用程式新增你自己的整理指示。聽寫時，第一條已開啟且指定目前輸入應用程式的規則會加入整理提示詞，即使已設定自訂整理提示詞也一樣。",
+      "untitled": "新規則",
+      "enabled": "為 {{app}} 使用此規則",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "delete": "刪除規則",
+      "appLabel": "應用程式",
+      "appPlaceholder": "例如 Slack, com.mitchellh.ghostty",
+      "appHint": "多個值以逗號分隔。以完整單字比對應用程式名稱、Bundle ID、程式名稱或視窗類別，從不比對視窗標題。",
+      "instructionLabel": "指示",
+      "instructionPlaceholder": "例如：將終端機指令格式化為程式碼，結尾不加句號。",
+      "addRule": "新增規則",
+      "addApp": "新增 {{app}}",
+      "cleanupOff": "聽寫整理已關閉，因此不會套用依應用程式指示。",
+      "cloudNotice": "聽寫整理在 OpenWhispr Cloud 上執行，Cloud 尚不支援依應用程式指示。使用你自己的 API 金鑰或本機模型整理時，這些指示才會生效。"
     }
   },
   "productHelp": {

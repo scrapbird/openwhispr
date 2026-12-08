@@ -167,6 +167,7 @@ import { providerSupportsImages } from "../services/ai/inferenceProviders";
 import { resolveDictationTranslationInference } from "./dictationTranslationInference";
 import { resolvePrompt, appendScreenContextSuffix } from "../config/prompts";
 import { resolveDictationToneStyle } from "../config/toneStyle";
+import { activeAppInstructions } from "../utils/appInstructions.js";
 import { selectionEditToneSentence } from "../config/prompts/toneStyle";
 import { syncService } from "../services/SyncService.js";
 import { evaluateFinishedRecording, withSalvageWarning } from "./recordingValidation";
@@ -997,6 +998,7 @@ class AudioManager {
     this._activeProcessingPipeline = null;
     this.screenContextPromise = null;
     this.toneStylePromise = null;
+    this.appInstructionPromise = null;
     this.lastToneAppCategory = null;
     this.toneStyleStartDeadline = 0;
     this.selectionCapturePromise = null;
@@ -1287,6 +1289,7 @@ class AudioManager {
     // off). A live voice-agent start re-captures right after this call.
     this.screenContextPromise = null;
     this.toneStylePromise = null;
+    this.appInstructionPromise = null;
     // Same for a prefetched selection: bounded to one recording, so a read taken
     // in an earlier app can never be edited in place by this command.
     this.selectionCapturePromise = null;
@@ -1346,12 +1349,28 @@ class AudioManager {
     }
   }
 
-  // Kicked off at dictation start while Tone & Style is on, so the target app
-  // is classified while the user speaks. Only a dictation that captured its
-  // app gets a tone: a retried or re-run transcription has no target.
+  // Kicked off at dictation start while Tone & Style is on or an app
+  // instruction is set, so the target app is classified (and matched against
+  // the per-app cleanup instructions, in the main process) while the user
+  // speaks. Only a dictation that captured its app gets a tone or an app
+  // instruction: a retried or re-run transcription has no target.
   beginToneStyleCapture() {
-    this.toneStylePromise =
-      window.electronAPI?.captureDictationAppCategory?.()?.catch(() => null) ?? null;
+    const api = window.electronAPI;
+    const rules = activeAppInstructions(getSettings().appInstructions);
+    const capture =
+      rules.length > 0 && api?.captureDictationAppContext
+        ? (api.captureDictationAppContext(rules)?.catch(() => null) ?? null)
+        : null;
+    this.toneStylePromise = capture
+      ? capture.then((result) => result?.category ?? null)
+      : (api?.captureDictationAppCategory?.()?.catch(() => null) ?? null);
+    this.appInstructionPromise = capture
+      ? capture.then((result) =>
+          typeof result?.instruction === "string" && result.instruction.trim()
+            ? result.instruction
+            : null
+        )
+      : null;
     // An Orukeet start waits at most 250 ms from here for the app, so the wait
     // overlaps the mic opening instead of delaying the start cue after it.
     this.toneStyleStartDeadline = performance.now() + 250;
@@ -1374,6 +1393,32 @@ class AudioManager {
     const toneStyle = resolveDictationToneStyle(settings.toneStyles, appCategory);
     logger.logReasoning("TONE_STYLE", toneStyle);
     return toneStyle;
+  }
+
+  // The user's instruction for the app this dictation was captured in, for
+  // BYOK and local cleanup (OpenWhispr Cloud builds its prompt on the server).
+  // Applies with a custom cleanup prompt too, and whether or not Tone & Style
+  // is on. Same 1.5 s guard as the tone; only whether one matched is logged.
+  async consumeAppInstruction() {
+    const pending = this.appInstructionPromise;
+    this.appInstructionPromise = null;
+    if (!pending) return null;
+    const instruction = await Promise.race([
+      pending,
+      new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    logger.logReasoning("APP_INSTRUCTION", { matched: !!instruction });
+    return instruction || null;
+  }
+
+  // Both come from the one capture, so they are read side by side and a hung
+  // capture costs one guard, not two.
+  async consumeAppStyle() {
+    const [toneStyle, appInstruction] = await Promise.all([
+      this.consumeToneStyle(),
+      this.consumeAppInstruction(),
+    ]);
+    return { toneStyle, appInstruction };
   }
 
   // An agent-route failure pastes the spoken command verbatim into the focused
@@ -4049,7 +4094,7 @@ class AudioManager {
         const targetModel = route.kind === "agent" ? route.model : cleanupModel;
         const reasoningConfig =
           route.kind === "cleanup"
-            ? { ...route.config, toneStyle: await this.consumeToneStyle() }
+            ? { ...route.config, ...(await this.consumeAppStyle()) }
             : route.config;
 
         logger.logReasoning("SENDING_TO_REASONING", {
@@ -4363,8 +4408,10 @@ class AudioManager {
       this._noteCleanupRoute(settings, route);
       // A cancelled upload can still resolve after the next dictation started;
       // reading the tone then would take that dictation's app.
-      const toneStyle =
-        route.kind === "cleanup" && !wasCancelled() ? await this.consumeToneStyle() : null;
+      const { toneStyle, appInstruction } =
+        route.kind === "cleanup" && !wasCancelled()
+          ? await this.consumeAppStyle()
+          : { toneStyle: null, appInstruction: null };
 
       try {
         if (route.kind === "agent") {
@@ -4427,7 +4474,7 @@ class AudioManager {
               processedText,
               effectiveModel,
               agentName,
-              { ...route.config, toneStyle },
+              { ...route.config, toneStyle, appInstruction },
               {
                 wasCancelled,
                 onScriptHandled: () => {
@@ -6738,6 +6785,7 @@ class AudioManager {
     this.pendingCleanupFailure = null;
     this.screenContextPromise = null;
     this.toneStylePromise = null;
+    this.appInstructionPromise = null;
     this.selectionCapturePromise = null;
   }
 
@@ -7256,7 +7304,10 @@ class AudioManager {
       }
       this._noteCleanupRoute(stSettings, route);
       const isCloudCleanup = isCloudCleanupMode();
-      const toneStyle = route.kind === "cleanup" ? await this.consumeToneStyle() : null;
+      const { toneStyle, appInstruction } =
+        route.kind === "cleanup"
+          ? await this.consumeAppStyle()
+          : { toneStyle: null, appInstruction: null };
 
       try {
         if (route.kind === "agent") {
@@ -7349,7 +7400,7 @@ class AudioManager {
               finalText,
               effectiveModel,
               agentName,
-              { ...route.config, toneStyle },
+              { ...route.config, toneStyle, appInstruction },
               {
                 wasCancelled,
                 onScriptHandled: () => {

@@ -49,6 +49,7 @@ brew install --cask openwhispr
 ## Features
 
 - **Voice dictation** — global hotkey to dictate into any app with automatic pasting
+- **Per-app cleanup instructions** — add your own instructions to dictation cleanup for specific apps (say, format commands as code in your terminal); applies to cleanup with your own API key or a local model
 - **Dictation translation** — dedicated hotkey to dictate in one language and paste the text in another
 - **AI assistant** — talk to GPT-5, Claude, Gemini, Groq, Tinfoil, OpenRouter, or local models with the built-in voice assistant
 - **Voice Assistant hotkey** — dedicated hotkey that sends what you say straight to your AI assistant as a command with no cleanup pass; highlighted text is edited in place. With auto-paste enabled, answers paste at a focused text cursor or stream into a floating panel and copy to the clipboard when no writable cursor is available. You can also opt in to sending a screenshot of your current screen as context

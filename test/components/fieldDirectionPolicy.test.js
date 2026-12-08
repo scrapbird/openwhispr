@@ -77,6 +77,8 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/notes/FolderNotesPopover.tsx": ["auto"],
   // Names, emails and teams typed in one field: a name may be in any script.
   "src/components/notes/UploadAudioView.tsx": ["auto"],
+  // An app's name may be in any script; its ids are typed beside it.
+  "src/components/settings/AppInstructionsSection.tsx": ["auto"],
   "src/components/settings/EnterpriseAudioSettings.tsx": ["ltr"],
   "src/components/settings/EnterpriseCheckoutDialog.tsx": ["inherit"],
   "src/components/settings/ProfileSection.tsx": ["auto", "ltr", "ltr", "ltr"],
@@ -141,6 +143,7 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/onboarding/LanguageSelectionStep.tsx": ["auto"],
   "src/components/onboarding/UseCaseStep.tsx": ["auto"],
   "src/components/settings/billing/AddSeatsDialog.tsx": ["inherit"],
+  "src/components/settings/AppInstructionsSection.tsx": ["auto"],
   "src/components/settings/ChatAgentSettings.tsx": ["auto"],
   // Feedback is prose in any script; the screenshot file picker is hidden.
   "src/components/settings/FeedbackForm.tsx": ["auto", "inherit"],

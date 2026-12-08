@@ -7332,6 +7332,24 @@
       "turnOnCleanup": "Ativar limpeza de texto",
       "enabled": "Tons e vozes ativados",
       "enabledDescription": "A limpeza de texto, o assistente e os chats usam seu tom para cada tipo de app. Desativado, usam o tom padrão."
+    },
+    "appInstructions": {
+      "title": "Instruções por app",
+      "description": "Adicione suas próprias instruções de limpeza para apps específicos. Enquanto você dita, a primeira regra ativada que nomeia o app em que você está digitando é adicionada ao prompt de limpeza, mesmo com um prompt de limpeza personalizado.",
+      "untitled": "Nova regra",
+      "enabled": "Usar a regra para {{app}}",
+      "moveUp": "Mover para cima",
+      "moveDown": "Mover para baixo",
+      "delete": "Excluir regra",
+      "appLabel": "Apps",
+      "appPlaceholder": "ex.: Slack, com.mitchellh.ghostty",
+      "appHint": "Separe vários com vírgulas. Corresponde ao nome do app, ID do pacote, programa ou classe da janela como palavras inteiras, nunca ao título da janela.",
+      "instructionLabel": "Instruções",
+      "instructionPlaceholder": "ex.: Formate comandos de terminal como código e não termine com ponto final.",
+      "addRule": "Adicionar regra",
+      "addApp": "Adicionar {{app}}",
+      "cleanupOff": "A limpeza do ditado está desativada, então as instruções por app não são aplicadas.",
+      "cloudNotice": "A limpeza do ditado roda no OpenWhispr Cloud, que ainda não usa instruções por app. Elas se aplicam quando a limpeza usa sua própria chave de API ou um modelo local."
     }
   },
   "productHelp": {

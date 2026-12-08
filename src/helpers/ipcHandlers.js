@@ -402,6 +402,7 @@ const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
 const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
 const { classifyToneAppCategory } = require("./toneAppCategories");
+const { matchAppInstruction, describeAppForRule } = require("../utils/appInstructions.js");
 const {
   DEFAULT_EXPECTED_SPEAKER_COUNT,
   EMBEDDING_VERSION,
@@ -3053,6 +3054,7 @@ class IPCHandlers {
     // the user speaks; only the category reaches the renderer.
     ipcMain.handle("capture-dictation-app-category", async () => {
       const context = await this.selectionManager?.getTargetAppContext?.();
+      if (context?.app) this.lastDictationApp = context.app;
       const category = classifyToneAppCategory(context);
       debugLogger.debug("Dictation app category", {
         category,
@@ -3060,6 +3062,38 @@ class IPCHandlers {
         hasUrlHost: !!context?.urlHost,
       });
       return category;
+    });
+
+    // Per-app cleanup instructions: one read of the dictation target gives both
+    // the Tone & Style category and the instruction of the first rule naming
+    // the app. Only the instruction text (the user's own) reaches the
+    // renderer; the app's identity is kept here for get-last-dictation-app.
+    ipcMain.handle("capture-dictation-app-context", async (_event, rules) => {
+      const context = await this.selectionManager?.getTargetAppContext?.();
+      if (context?.app) this.lastDictationApp = context.app;
+      const category = classifyToneAppCategory(context);
+      const instruction = matchAppInstruction(rules, context);
+      debugLogger.debug("Dictation app context", {
+        category,
+        hasAppInstruction: !!instruction,
+        hasWindowTitle: !!context?.windowTitle,
+        hasUrlHost: !!context?.urlHost,
+      });
+      return { category, instruction };
+    });
+
+    // The app of the last dictation, for Settings' one-click "Add app" rule.
+    // Asked for only by the user; never the window title. Before any capture
+    // ran (Tone & Style off, no rules yet), the last dictation target is read
+    // now: every dictation hotkey press records it.
+    ipcMain.handle("get-last-dictation-app", async () => {
+      if (!this.lastDictationApp) {
+        const context = await Promise.resolve(this.selectionManager?.getTargetAppContext?.()).catch(
+          () => null
+        );
+        if (context?.app) this.lastDictationApp = context.app;
+      }
+      return describeAppForRule(this.lastDictationApp);
     });
 
     ipcMain.handle("force-stop-dictation", () => {

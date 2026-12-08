@@ -5,6 +5,7 @@ import type { PermissionGuideState, PermissionGuideAction } from "./permissionGu
 import type { TinfoilCatalogModel } from "../models/tinfoilModels";
 import type { UsageResponse } from "../lib/usageStore";
 import type { DictationTone, ToneAppCategory } from "../config/toneStyle";
+import type { AppInstructionRule } from "../config/prompts/appInstructions";
 import type { EffectivePolicySnapshot } from "./policy";
 import type { SplitLiveSpeakers } from "../utils/transcriptSpeakerState";
 import type { EnterpriseAudioSetupContext, EnterpriseAudioTestLink } from "./enterpriseAudio";
@@ -1999,6 +2000,10 @@ declare global {
       ) => Promise<{ success: boolean }>;
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
+      captureDictationAppContext?: (
+        rules: AppInstructionRule[]
+      ) => Promise<{ category: ToneAppCategory; instruction: string | null }>;
+      getLastDictationApp?: () => Promise<{ label: string; match: string[] } | null>;
       onToggleDictation: (callback: () => void) => () => void;
       onToggleVoiceAgent?: (callback: () => void) => () => void;
       onToggleTranslation?: (callback: () => void) => () => void;

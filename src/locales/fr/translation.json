@@ -7332,6 +7332,24 @@
       "turnOnCleanup": "Activer la correction de texte",
       "enabled": "Tons et voix activés",
       "enabledDescription": "La correction de texte, l'assistant et les chats utilisent votre ton pour chaque type d'app. Si c'est désactivé, le ton standard s'applique."
+    },
+    "appInstructions": {
+      "title": "Instructions par app",
+      "description": "Ajoutez vos propres instructions de nettoyage pour certaines apps. Pendant la dictée, la première règle activée qui nomme l'app dans laquelle vous écrivez est ajoutée au prompt de nettoyage, même avec un prompt de nettoyage personnalisé.",
+      "untitled": "Nouvelle règle",
+      "enabled": "Utiliser la règle pour {{app}}",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "delete": "Supprimer la règle",
+      "appLabel": "Apps",
+      "appPlaceholder": "p. ex. Slack, com.mitchellh.ghostty",
+      "appHint": "Séparez-en plusieurs par des virgules. Correspond au nom de l'app, à l'ID de bundle, au programme ou à la classe de fenêtre en mots entiers, jamais au titre de la fenêtre.",
+      "instructionLabel": "Instructions",
+      "instructionPlaceholder": "p. ex. Mets les commandes du terminal en code et ne termine pas par un point.",
+      "addRule": "Ajouter une règle",
+      "addApp": "Ajouter {{app}}",
+      "cleanupOff": "Le nettoyage de la dictée est désactivé, donc les instructions par app ne sont pas appliquées.",
+      "cloudNotice": "Le nettoyage de la dictée s'exécute sur OpenWhispr Cloud, qui n'utilise pas encore les instructions par app. Elles s'appliquent lorsque le nettoyage utilise votre propre clé API ou un modèle local."
     }
   },
   "productHelp": {

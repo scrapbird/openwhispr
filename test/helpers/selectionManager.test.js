@@ -969,6 +969,7 @@ test("the app context of a win32 target carries its exe, class and window title"
   assert.deepEqual(await context, {
     appSignature: "chrome.exe Chrome_WidgetWin_1",
     windowTitle: "Inbox - Gmail - Google Chrome",
+    app: { name: "chrome.exe", id: "chrome.exe" },
   });
   // The title stays in the main process: the target itself never carries it.
   assert.equal(JSON.stringify(manager.lastTarget).includes("Inbox"), false);
@@ -992,6 +993,7 @@ test("the app context of a macOS target names the app from its pid", async () =>
     appSignature: "Google Chrome com.google.Chrome",
     windowTitle: undefined,
     urlHost: "mail.google.com",
+    app: { name: "Google Chrome", id: "com.google.Chrome" },
   });
 });
 
@@ -1014,6 +1016,7 @@ test("an X11 target's window title is read only when the app context is asked fo
   assert.deepEqual(await manager.getTargetAppContext(), {
     appSignature: "firefox",
     windowTitle: "Inbox - Gmail - Mozilla Firefox",
+    app: { name: "firefox", id: "firefox" },
   });
   assert.deepEqual(calls, [["xdotool", "getwindowname", "7"]]);
 });
@@ -1048,6 +1051,7 @@ test("an AT-SPI target is named from its pid and titled from its window", async 
   assert.deepEqual(await manager.getTargetAppContext(), {
     appSignature: "chrome",
     windowTitle: title,
+    app: { name: "chrome", id: "chrome" },
   });
 
   // An older helper prints no title.
@@ -1056,6 +1060,7 @@ test("an AT-SPI target is named from its pid and titled from its window", async 
   assert.deepEqual(await manager.getTargetAppContext(), {
     appSignature: "chrome",
     windowTitle: null,
+    app: { name: "chrome", id: "chrome" },
   });
   assert.equal(
     await new SelectionManager({ platform: "linux", textEditMonitor: {} }).getTargetAppContext(),

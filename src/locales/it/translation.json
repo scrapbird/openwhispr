@@ -7326,6 +7326,24 @@
       "turnOnCleanup": "Attiva correzione testo",
       "enabled": "Toni e voci attivi",
       "enabledDescription": "La correzione testo, l'assistente e le chat usano il tuo tono per ogni tipo di app. Se disattivato, usano il tono standard."
+    },
+    "appInstructions": {
+      "title": "Istruzioni per app",
+      "description": "Aggiungi le tue istruzioni di pulizia per app specifiche. Mentre detti, la prima regola attiva che nomina l'app in cui stai scrivendo viene aggiunta al prompt di pulizia, anche con un prompt di pulizia personalizzato.",
+      "untitled": "Nuova regola",
+      "enabled": "Usa la regola per {{app}}",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù",
+      "delete": "Elimina regola",
+      "appLabel": "App",
+      "appPlaceholder": "es. Slack, com.mitchellh.ghostty",
+      "appHint": "Separa più valori con virgole. Corrisponde al nome dell'app, all'ID bundle, al programma o alla classe della finestra come parole intere, mai al titolo della finestra.",
+      "instructionLabel": "Istruzioni",
+      "instructionPlaceholder": "es. Formatta i comandi del terminale come codice e non terminare con un punto.",
+      "addRule": "Aggiungi regola",
+      "addApp": "Aggiungi {{app}}",
+      "cleanupOff": "La pulizia della dettatura è disattivata, quindi le istruzioni per app non vengono applicate.",
+      "cloudNotice": "La pulizia della dettatura viene eseguita su OpenWhispr Cloud, che non usa ancora le istruzioni per app. Si applicano quando la pulizia usa la tua chiave API o un modello locale."
     }
   },
   "productHelp": {

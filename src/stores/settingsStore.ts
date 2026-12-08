@@ -26,6 +26,8 @@ import type {
 import type { CalendarAccount, MicrosoftCalendarAccount } from "../types/calendar";
 import { normalizeEmailDraftTarget, type EmailDraftTargetSetting } from "../utils/emailDraftTarget";
 import { normalizeToneStyles, type ToneStyles } from "../config/toneStyle";
+import { normalizeAppInstructions } from "../utils/appInstructions.js";
+import type { AppInstructionRule } from "../config/prompts/appInstructions";
 import { PROMPT_KIND_LIST, type PromptKind } from "../config/prompts/registry";
 import { sweepRetiredPromptOverrides } from "../config/retiredPrompts";
 import {
@@ -1333,6 +1335,8 @@ export interface SettingsState
   defaultSummaryTemplateId: string;
   toneStyleEnabled: boolean;
   toneStyles: ToneStyles;
+  /** Per-app cleanup instructions, in match order (first match wins). */
+  appInstructions: AppInstructionRule[];
   useDictationAgentVisionModel: boolean;
   dictationAgentVisionMode: InferenceMode;
   dictationAgentVisionProvider: string;
@@ -1366,6 +1370,7 @@ export interface SettingsState
   setVoiceAgentScreenContext: (value: boolean) => void;
   setToneStyleEnabled: (value: boolean) => void;
   setToneStyles: (styles: ToneStyles) => void;
+  setAppInstructions: (rules: AppInstructionRule[]) => void;
   setEmailDraftTarget: (value: EmailDraftTargetSetting) => void;
   setDefaultSummaryTemplateId: (clientId: string) => void;
   setUseDictationAgentVisionModel: (value: boolean) => void;
@@ -2350,6 +2355,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   defaultSummaryTemplateId: readString("defaultSummaryTemplateId", GENERATE_NOTES_KEY),
   toneStyleEnabled: readBoolean("toneStyleEnabled", false),
   toneStyles: normalizeToneStyles(readString("toneStyles", "")),
+  appInstructions: normalizeAppInstructions(readString("appInstructions", "")),
   useDictationAgentVisionModel: readBoolean("useDictationAgentVisionModel", false),
   // Cloud already vision-routes screenshot commands, so the override is BYOK-only.
   dictationAgentVisionMode: "providers" as InferenceMode,
@@ -2399,6 +2405,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setToneStyles: (styles) => {
     if (isBrowser) localStorage.setItem("toneStyles", JSON.stringify(styles));
     useSettingsStore.setState({ toneStyles: styles });
+  },
+  setAppInstructions: (rules) => {
+    const normalized = normalizeAppInstructions(rules);
+    if (isBrowser) localStorage.setItem("appInstructions", JSON.stringify(normalized));
+    useSettingsStore.setState({ appInstructions: normalized });
   },
   setUseDictationAgentVisionModel: createBooleanSetter("useDictationAgentVisionModel"),
   setDictationAgentVisionProvider: createStringSetter("dictationAgentVisionProvider"),
@@ -4950,6 +4961,8 @@ export async function initializeSettings(): Promise<void> {
       value = normalizeEmailDraftTarget(newValue);
     } else if (key === "toneStyles") {
       value = normalizeToneStyles(newValue);
+    } else if (key === "appInstructions") {
+      value = normalizeAppInstructions(newValue);
     } else {
       value = newValue;
     }

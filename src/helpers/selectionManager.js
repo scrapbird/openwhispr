@@ -205,9 +205,12 @@ class SelectionManager {
     return wanted !== null && front != null && parseWindowHandle(front) === wanted;
   }
 
-  // The dictation target as the Tone & Style classifier reads it: the app's
-  // identity, its window title and, for a macOS browser page, the URL's host.
-  // Titles stay in the main process; only the resulting category leaves it.
+  // The dictation target as the Tone & Style classifier and per-app cleanup
+  // instructions read it: the app's identity, its window title and, for a
+  // macOS browser page, the URL's host. `app` splits the identity into a
+  // display name and its most specific id, for Settings' "Add app" button.
+  // Titles stay in the main process; only the resulting category, matched
+  // instruction or (on request) the app's identity leaves it.
   async getTargetAppContext() {
     if (this.platform === "darwin") {
       const pid = this.textEditMonitor?.lastTargetPid;
@@ -217,6 +220,7 @@ class SelectionManager {
         appSignature: `${context.appName || ""} ${context.bundleId || ""}`.trim(),
         windowTitle: context.windowTitle,
         urlHost: context.urlHost,
+        app: { name: context.appName || null, id: context.bundleId || null },
       };
     }
     while (this._captureTargetPromise) {
@@ -224,12 +228,17 @@ class SelectionManager {
     }
     const target = this.lastTarget;
     if (!target) return null;
+    const names = target.kind === "atspi-pid" ? await this._readTargetNames(target.id) : null;
     return {
-      appSignature:
-        target.kind === "atspi-pid"
-          ? await this._readTargetNames(target.id)
-          : this._targetSignature(target),
+      appSignature: names ?? this._targetSignature(target),
       windowTitle: this._targetTitles.get(target) ?? (await this._readWindowTitle(target)),
+      app:
+        names != null
+          ? { name: names || null, id: names.split(" ").pop() || null }
+          : {
+              name: target.appName || target.exeName || target.windowClass || null,
+              id: target.exeName || target.windowClass || null,
+            },
     };
   }
 

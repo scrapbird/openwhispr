@@ -23,6 +23,11 @@ export interface ReasoningConfig {
   screenContext?: ScreenContextImage;
   /** Dictation cleanup only: the Tone & Style tone for the app being dictated into. */
   toneStyle?: DictationToneStyle | null;
+  /**
+   * Dictation cleanup only: the user's instruction for the app being dictated
+   * into (BYOK and local cleanup; OpenWhispr Cloud ignores it).
+   */
+  appInstruction?: string | null;
   /** Suffix-free prompt used when a screenshot-carrying request is retried text-only. */
   textOnlySystemPrompt?: string;
   language?: string;
@@ -70,7 +75,8 @@ export abstract class BaseReasoningService {
       config.language ?? this.getPreferredLanguage(),
       this.getUiLanguage(),
       config.toneStyle,
-      config.cleanupScript
+      config.cleanupScript,
+      config.appInstruction
     );
   }
 

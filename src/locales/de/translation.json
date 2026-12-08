@@ -7303,6 +7303,24 @@
       "turnOnCleanup": "Textbereinigung aktivieren",
       "enabled": "Ton & Stimme aktiviert",
       "enabledDescription": "Die Textbereinigung, der Assistent und Chats verwenden Ihren Ton für jede Art von App. Wenn deaktiviert, gilt der Standardton."
+    },
+    "appInstructions": {
+      "title": "App-Anweisungen",
+      "description": "Füge eigene Bereinigungsanweisungen für bestimmte Apps hinzu. Beim Diktieren wird die erste aktivierte Regel, die die App nennt, in der du schreibst, an den Bereinigungsprompt angehängt, auch bei einem eigenen Bereinigungsprompt.",
+      "untitled": "Neue Regel",
+      "enabled": "Regel für {{app}} verwenden",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "delete": "Regel löschen",
+      "appLabel": "Apps",
+      "appPlaceholder": "z. B. Slack, com.mitchellh.ghostty",
+      "appHint": "Mehrere durch Kommas trennen. Passt auf den App-Namen, die Bundle-ID, das Programm oder die Fensterklasse als ganze Wörter, nie auf den Fenstertitel.",
+      "instructionLabel": "Anweisungen",
+      "instructionPlaceholder": "z. B. Formatiere Terminalbefehle als Code und beende nicht mit einem Punkt.",
+      "addRule": "Regel hinzufügen",
+      "addApp": "{{app}} hinzufügen",
+      "cleanupOff": "Die Diktatbereinigung ist aus, daher werden App-Anweisungen nicht angewendet.",
+      "cloudNotice": "Die Diktatbereinigung läuft über OpenWhispr Cloud, die App-Anweisungen noch nicht verwendet. Sie gelten, wenn die Bereinigung deinen eigenen API-Schlüssel oder ein lokales Modell nutzt."
     }
   },
   "productHelp": {

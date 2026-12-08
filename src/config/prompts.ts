@@ -1,5 +1,6 @@
 import { resolvePrompt, appendLanguageAndDictionary } from "./prompts/index";
 import { appendToneStyleSuffix, buildWritingStyleBlock } from "./prompts/toneStyle";
+import { appendAppInstructionSuffix } from "./prompts/appInstructions";
 import type { DictationToneStyle, ToneStyles, ToneAppCategory } from "./toneStyle";
 import type { ChineseScriptTarget } from "../utils/chineseScript";
 import { SOURCE_FIDELITY_RULE } from "../helpers/sourceFidelity.js";
@@ -26,7 +27,8 @@ export function getCleanupSystemPrompt(
   language?: string,
   uiLanguage?: string,
   toneStyle?: DictationToneStyle | null,
-  cleanupScript?: ChineseScriptTarget
+  cleanupScript?: ChineseScriptTarget,
+  appInstruction?: string | null
 ): string {
   const prompt = resolvePrompt("cleanup", {
     agentName,
@@ -37,8 +39,11 @@ export function getCleanupSystemPrompt(
   });
   // A custom cleanup prompt is the user's own instruction, which the tone's
   // priority sentence would override; Cloud cleanup skips the tone the same way.
-  if (useSettingsStore.getState().customPrompts.cleanup) return prompt;
-  return appendToneStyleSuffix(prompt, toneStyle);
+  // The app's own instruction is the user's too, so it follows either prompt.
+  const styled = useSettingsStore.getState().customPrompts.cleanup
+    ? prompt
+    : appendToneStyleSuffix(prompt, toneStyle);
+  return appendAppInstructionSuffix(styled, appInstruction);
 }
 
 export interface CleanupSuffixOptions {
@@ -47,15 +52,19 @@ export interface CleanupSuffixOptions {
   uiLanguage?: string;
   toneStyle?: DictationToneStyle | null;
   cleanupScript?: ChineseScriptTarget;
+  appInstruction?: string | null;
 }
 
 /**
  * A cleanup model's own base line followed by exactly the lines the default
  * cleanup prompt gets after its base text: language, Custom Dictionary, shared
- * team dictionary, then Tone & Style.
+ * team dictionary, then Tone & Style, then the app's own instruction.
  */
 export function appendCleanupSuffixes(base: string, opts: CleanupSuffixOptions): string {
-  return appendToneStyleSuffix(appendLanguageAndDictionary(base, opts), opts.toneStyle);
+  return appendAppInstructionSuffix(
+    appendToneStyleSuffix(appendLanguageAndDictionary(base, opts), opts.toneStyle),
+    opts.appInstruction
+  );
 }
 
 export function getWordBoost(customDictionary?: string[]): string[] {
