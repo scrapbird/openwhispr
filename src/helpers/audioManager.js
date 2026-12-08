@@ -1420,8 +1420,47 @@ class AudioManager {
           hasInstruction: !!holder.instruction,
         });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .then(() => this.prewarmTakeCleanupPrompt(holder));
     return holder;
+  }
+
+  // Local cleanup evaluates everything after the shared prompt prefix at stop:
+  // the app instruction, the tone and the context words cost seconds of
+  // prefill on a CPU. Once this dictation's are known (while the user still
+  // speaks), main loads its exact cleanup prompt into llama-server's cache, so
+  // only the transcript is left for stop. Best effort: a prompt that turns out
+  // different (another detected language, an agent command) only misses the
+  // cache. Reads the capture's promises without consuming them.
+  async prewarmTakeCleanupPrompt(holder) {
+    try {
+      const api = window.electronAPI;
+      if (!api?.prewarmDictationCleanupPrompt || this.dictationContext !== holder) return;
+      const settings = getSettings();
+      if (!settings.useCleanupModel || isCloudCleanupMode()) return;
+      const model = getEffectiveCleanupModel();
+      if (!model) return;
+      const [appCategory, ruleInstruction] = await Promise.all([
+        this.toneStylePromise ?? null,
+        this.appInstructionPromise ?? null,
+      ]);
+      if (this.dictationContext !== holder) return;
+      const toneStyle = settings.toneStyleEnabled
+        ? resolveDictationToneStyle(settings.toneStyles, appCategory)
+        : null;
+      const appInstruction =
+        [ruleInstruction, holder.instruction].filter(Boolean).join("\n\n") || null;
+      const systemPrompt = ReasoningService.localCleanupSystemPrompt(model, getAgentName(), {
+        ...getCleanupLanguageContext(settings.preferredLanguage, settings.chineseScriptPreference),
+        inferenceScope: "dictationCleanup",
+        toneStyle,
+        appInstruction,
+        contextWords: holder.words,
+      });
+      if (systemPrompt) api.prewarmDictationCleanupPrompt(systemPrompt);
+    } catch (error) {
+      logger.debug("Cleanup prompt pre-warm skipped", { error: error?.message }, "reasoning");
+    }
   }
 
   // Settings for a Cloud cleanup request carrying words consumeAppStyle took.

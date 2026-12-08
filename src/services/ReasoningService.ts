@@ -33,6 +33,7 @@ import {
 } from "../stores/enterpriseIdentityStore";
 import type { InferenceScope } from "../config/inferenceScopes";
 import { enterpriseProvider } from "./ai/inferenceProviders/enterprise";
+import { buildLocalCleanupSystemPrompt } from "./ai/inferenceProviders/local";
 import { PROVIDER_REGISTRY, type ProviderContext } from "./ai/inferenceProviders";
 import {
   canBorrowCleanupCustomKey,
@@ -612,6 +613,24 @@ class ReasoningService extends BaseReasoningService {
     });
 
     return responseText;
+  }
+
+  // The system prompt an implicit dictation cleanup with this config would
+  // send, when it runs on the local llama-server; null for every other route.
+  // The dictation pre-warm loads it while the user speaks. Managed (enterprise)
+  // cleanup never runs locally, and a mismatch only costs the cache hit.
+  localCleanupSystemPrompt(
+    model: string,
+    agentName: string | null,
+    config: ReasoningConfig
+  ): string | null {
+    const settings = getSettings();
+    const trimmedModel = model?.trim?.() || "";
+    if (!trimmedModel || settings.cleanupMode !== "local") return null;
+    if (resolveInferenceProvider(settings.cleanupProvider || undefined, trimmedModel) !== "local") {
+      return null;
+    }
+    return buildLocalCleanupSystemPrompt(trimmedModel, agentName, config, this.providerContext);
   }
 
   async processText(

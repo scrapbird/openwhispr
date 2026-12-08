@@ -5,6 +5,40 @@ import { getSettings, useSettingsStore } from "../../../stores/settingsStore";
 import { withContextWords } from "../../../utils/snippets";
 import logger from "../../../utils/logger";
 import { buildLocalInferenceError } from "../../../utils/localInferenceError";
+import type { ReasoningConfig } from "../../BaseReasoningService";
+import type { ProviderContext } from "./types";
+
+// The system prompt local cleanup sends for this model and config. Shared with
+// the dictation pre-warm, which loads it into llama-server's cache while the
+// user speaks, so the two must stay the same string.
+export function buildLocalCleanupSystemPrompt(
+  model: string,
+  agentName: string | null,
+  config: ReasoningConfig,
+  ctx: Pick<
+    ProviderContext,
+    "getSystemPrompt" | "getCustomDictionary" | "getPreferredLanguage" | "getUiLanguage"
+  >
+): string {
+  const profile = getCleanupPromptProfile(model, {
+    ...config,
+    hasCustomCleanupPrompt: !!useSettingsStore.getState().customPrompts.cleanup,
+  });
+  if (profile) {
+    return profile.appendsCleanupSuffixes
+      ? appendCleanupSuffixes(profile.systemPrompt, {
+          customDictionary: ctx.getCustomDictionary(config),
+          dictionarySettings: withContextWords(getSettings(), config.contextWords),
+          language: ctx.getPreferredLanguage(),
+          uiLanguage: ctx.getUiLanguage(),
+          toneStyle: config.toneStyle,
+          cleanupScript: config.cleanupScript,
+          appInstruction: config.appInstruction,
+        })
+      : profile.systemPrompt;
+  }
+  return config.systemPrompt || ctx.getSystemPrompt(agentName, config);
+}
 
 export const localProvider: InferenceProvider = {
   id: "local",
@@ -25,17 +59,7 @@ export const localProvider: InferenceProvider = {
       hasCustomCleanupPrompt: !!useSettingsStore.getState().customPrompts.cleanup,
     });
     if (profile) {
-      const systemPrompt = profile.appendsCleanupSuffixes
-        ? appendCleanupSuffixes(profile.systemPrompt, {
-            customDictionary: ctx.getCustomDictionary(config),
-            dictionarySettings: withContextWords(getSettings(), config.contextWords),
-            language: ctx.getPreferredLanguage(),
-            uiLanguage: ctx.getUiLanguage(),
-            toneStyle: config.toneStyle,
-            cleanupScript: config.cleanupScript,
-            appInstruction: config.appInstruction,
-          })
-        : profile.systemPrompt;
+      const systemPrompt = buildLocalCleanupSystemPrompt(model, agentName, config, ctx);
       let parts = 0;
       const cleaned = await runProfiledCleanup(profile, text, async (userContent) => {
         parts++;
@@ -61,7 +85,7 @@ export const localProvider: InferenceProvider = {
       return cleaned;
     }
 
-    const systemPrompt = config.systemPrompt || ctx.getSystemPrompt(agentName, config);
+    const systemPrompt = buildLocalCleanupSystemPrompt(model, agentName, config, ctx);
     const userContent = config.systemPrompt ? text : wrapCleanupTranscript(text);
     const result = await window.electronAPI.processLocalReasoning(userContent, model, agentName, {
       ...config,

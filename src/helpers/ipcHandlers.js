@@ -3130,6 +3130,14 @@ class IPCHandlers {
       return { words, instruction };
     });
 
+    // The renderer's cleanup prompt for the take being recorded, once its app
+    // instruction, tone and context words are known. Pre-warm only: nothing
+    // waits on it, and outside a recording it is ignored.
+    ipcMain.on("prewarm-dictation-cleanup-prompt", (_event, systemPrompt) => {
+      if (typeof systemPrompt !== "string" || systemPrompt.length > 200_000) return;
+      this.dictationCleanupPrewarm.setTakePrompt(systemPrompt);
+    });
+
     ipcMain.handle("context-plugins-list", async () => {
       const entries = await this.contextPlugins.list();
       return { root: this.contextPlugins.rootDir, plugins: entries };

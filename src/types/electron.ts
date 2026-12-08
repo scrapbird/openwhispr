@@ -2012,6 +2012,7 @@ declare global {
       awaitDictationContext?: (
         token: string
       ) => Promise<{ words: string[]; instruction: string | null } | null>;
+      prewarmDictationCleanupPrompt?: (systemPrompt: string) => void;
       listContextPlugins?: () => Promise<{ root: string; plugins: ContextPluginEntry[] }>;
       revealContextPlugins?: () => Promise<{ success: boolean }>;
       getLastDictationApp?: () => Promise<{ label: string; match: string[] } | null>;

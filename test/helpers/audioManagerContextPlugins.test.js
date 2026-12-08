@@ -191,6 +191,69 @@ test("context plugin words reach this dictation's hints and cleanup", async (t) 
     assert.deepEqual(manager.dictationContextWords(), []);
   });
 
+  // Local cleanup on a CPU spends seconds evaluating the take's words and app
+  // instruction; the take's prompt is pre-warmed while the user speaks, and it
+  // must be exactly the prompt cleanup then sends, or the cache misses.
+  await t.test("local cleanup pre-warms the exact prompt it sends", async (st) => {
+    contextAnswer = { words: WORDS, instruction: "Format paths as code." };
+    useSettingsStore.setState({
+      cleanupMode: "local",
+      cleanupProvider: "gemma",
+      cleanupModel: "gemma-4-e4b-it-qat-q4_0",
+      appInstructions: [
+        { id: "t", label: "", match: ["ghostty"], instruction: "Be terse.", enabled: true },
+      ],
+    });
+    window.electronAPI.captureDictationAppContext = async () => ({
+      category: "other",
+      instruction: "Be terse.",
+      contextToken: "ctx-1",
+    });
+    st.after(() => useSettingsStore.setState({ ...byok }));
+    const warmed = [];
+    window.electronAPI.prewarmDictationCleanupPrompt = (prompt) => warmed.push(prompt);
+    const sent = [];
+    window.electronAPI.processLocalReasoning = async (_text, _model, _agent, options) => {
+      sent.push(options.systemPrompt);
+      return { success: true, text: CLEANED };
+    };
+    st.after(() => {
+      delete window.electronAPI.prewarmDictationCleanupPrompt;
+      delete window.electronAPI.processLocalReasoning;
+    });
+
+    const manager = createManager();
+    manager.beginToneStyleCapture();
+    await flush();
+    assert.equal(warmed.length, 1);
+    assert.ok(warmed[0].includes(JSON.stringify(WORDS)));
+    assert.ok(warmed[0].includes("Be terse.\n\nFormat paths as code."));
+
+    // The real cleanup call, as processTranscription makes it.
+    const { getAgentName } = await vite.ssrLoadModule("/utils/agentName.ts");
+    await AudioManager.prototype.processWithReasoningModel.call(
+      manager,
+      RAW,
+      "gemma-4-e4b-it-qat-q4_0",
+      getAgentName(),
+      {
+        language: "en",
+        inferenceScope: "dictationCleanup",
+        temperature: 0,
+        requireCompleteOutput: true,
+        ...(await manager.consumeAppStyle()),
+      }
+    );
+    assert.equal(sent.at(-1), warmed[0]);
+
+    // A take that has moved on never warms the previous take's prompt.
+    const stale = createManager();
+    stale.beginToneStyleCapture();
+    stale.dictationContext = { words: [], instruction: null };
+    await flush();
+    assert.equal(warmed.length, 1);
+  });
+
   await t.test("with no plugin on and nothing else to capture, nothing is asked", async () => {
     useSettingsStore.setState({ contextPlugins: [] });
     const before = captureCalls.length;

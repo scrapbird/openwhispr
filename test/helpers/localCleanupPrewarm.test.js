@@ -72,3 +72,50 @@ test("systemPrompt is forwarded to prewarmServer and dictionary updates re-warm"
   prewarm.setModel("");
   assert.equal(starts[1][1].aborted, true);
 });
+
+test("a take's own prompt replaces the settings prompt while it records", () => {
+  const starts = [];
+  const prewarm = createLocalCleanupPrewarm({
+    prewarmServer: async (...args) => starts.push(args),
+  });
+  prewarm.setModel("cleanup", "Base");
+  prewarm.setTakePrompt("Ignored outside a take");
+  assert.equal(starts.length, 0);
+
+  prewarm.setLifecycleState("recording");
+  prewarm.setTakePrompt("Base + words");
+  prewarm.setTakePrompt("Base + words");
+  assert.deepEqual(
+    starts.map((args) => args[2]),
+    ["Base", "Base + words"]
+  );
+  assert.equal(starts[0][1].aborted, true);
+  assert.equal(starts[1][1].aborted, false);
+
+  prewarm.setLifecycleState("idle");
+  assert.equal(starts[1][1].aborted, true);
+  prewarm.setTakePrompt("Late prompt");
+  assert.equal(starts.length, 2);
+});
+
+test("the next take starts from the last take's prompt, so the cache keeps its words", () => {
+  const starts = [];
+  const prewarm = createLocalCleanupPrewarm({
+    prewarmServer: async (...args) => starts.push(args),
+  });
+  prewarm.setModel("cleanup", "Base");
+  prewarm.setLifecycleState("recording");
+  prewarm.setTakePrompt("Base + words");
+  prewarm.setLifecycleState("idle");
+
+  prewarm.setLifecycleState("recording");
+  assert.equal(starts.at(-1)[2], "Base + words");
+  prewarm.setTakePrompt("Base + words");
+  assert.equal(starts.length, 3);
+  prewarm.setLifecycleState("idle");
+
+  // A settings change drops the carried prompt: it was built from the old ones.
+  prewarm.setModel("cleanup", "Base 2");
+  prewarm.setLifecycleState("recording");
+  assert.equal(starts.at(-1)[2], "Base 2");
+});

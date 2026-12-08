@@ -143,6 +143,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   captureDictationAppContext: (rules, options) =>
     ipcRenderer.invoke("capture-dictation-app-context", rules, options),
   awaitDictationContext: (token) => ipcRenderer.invoke("await-dictation-context", token),
+  prewarmDictationCleanupPrompt: (systemPrompt) =>
+    ipcRenderer.send("prewarm-dictation-cleanup-prompt", systemPrompt),
   listContextPlugins: () => ipcRenderer.invoke("context-plugins-list"),
   revealContextPlugins: () => ipcRenderer.invoke("context-plugins-reveal"),
   getLastDictationApp: () => ipcRenderer.invoke("get-last-dictation-app"),
