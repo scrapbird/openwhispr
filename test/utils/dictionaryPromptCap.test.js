@@ -212,3 +212,29 @@ test("a cut never splits a surrogate pair, however the provider counts", async (
     "😀"
   );
 });
+
+test("a self-hosted server marked as taking a long dictionary gets the long budget", async () => {
+  const {
+    dictionaryPromptLimit,
+    sharedDictionaryPromptChars,
+    SELF_HOSTED_LONG_PROMPT_CHARS,
+    WHISPER_PROMPT_CHARS,
+  } = await import("../../src/utils/dictionaryPromptCap.js");
+  const route = { provider: "openai", endpoint: "https://shed.example.ts.net:8443/v1", model: "x" };
+  assert.equal(dictionaryPromptLimit(route), WHISPER_PROMPT_CHARS);
+  assert.equal(
+    dictionaryPromptLimit({ ...route, longDictionary: true }),
+    SELF_HOSTED_LONG_PROMPT_CHARS
+  );
+  // Shared words aren't held to the Whisper decoder's window there.
+  assert.equal(
+    sharedDictionaryPromptChars(SELF_HOSTED_LONG_PROMPT_CHARS),
+    SELF_HOSTED_LONG_PROMPT_CHARS
+  );
+  // Groq's byte cap still wins: it is the request limit, not a model window.
+  assert.equal(
+    dictionaryPromptLimit({ provider: "groq", endpoint: "", model: "x", longDictionary: true }) <
+      1000,
+    true
+  );
+});

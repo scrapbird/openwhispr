@@ -3175,6 +3175,8 @@
       },
       "fourierEnglishPilot": "Transkribiert nach dem Ende der Aufnahme, wenn Englisch ausgewählt und das Wörterbuch leer ist.",
       "transcriptionPreview": "Live-Transkriptionsvorschau",
+      "selfHostedLongDictionary": "Server nimmt ein langes Wörterbuch",
+      "selfHostedLongDictionaryDescription": "Für einen Hotword-Server wie stt-server (Ribbon) einschalten. Sendet dein ganzes Wörterbuch, bis zu 600 geteilte und Plugin-Wörter, statt der ~60 Wörter, die ein Whisper-Modell liest.",
       "transcriptionPreviewDescription": "Transkription vor der Bereinigung in einem Fenster anzeigen",
       "aec": {
         "toggle": {

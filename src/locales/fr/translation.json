@@ -3181,6 +3181,8 @@
       },
       "fourierEnglishPilot": "Transcrit à la fin de l’enregistrement si l’anglais est sélectionné et que le dictionnaire est vide.",
       "transcriptionPreview": "Aperçu en direct",
+      "selfHostedLongDictionary": "Le serveur accepte un long dictionnaire",
+      "selfHostedLongDictionaryDescription": "À activer pour un serveur de mots-clés comme stt-server (Ribbon). Envoie tout votre dictionnaire, jusqu'à 600 mots partagés et de plugins, au lieu des ~60 mots qu'un modèle Whisper lit.",
       "transcriptionPreviewDescription": "Afficher la transcription dans une fenêtre flottante avant correction",
       "aec": {
         "toggle": {

@@ -193,6 +193,7 @@ import {
   PROMPT_HEAD_TERMS,
   selectDictionaryPromptTiers,
   sharedDictionaryPromptChars,
+  SELF_HOSTED_LONG_SHARED_WORDS,
   WHISPER_DECODER_PROMPT_CHARS,
 } from "../utils/dictionaryPromptCap.js";
 import {
@@ -5448,7 +5449,11 @@ class AudioManager {
     // read the whole thing. The script bias shares the budget, so the
     // dictionary gets what it leaves, cut between whole terms. Every length
     // checked against the budget is counted the provider's way (`measure`).
-    const maxPromptLength = dictionaryPromptLimit({ provider, endpoint, model });
+    // A self-hosted hotword server the user marked as reading a long dictionary
+    // gets the whole list, not the Whisper decoder's window.
+    const longDictionary =
+      isSelfHostedTranscription(apiSettings) && apiSettings.selfHostedLongDictionary === true;
+    const maxPromptLength = dictionaryPromptLimit({ provider, endpoint, model, longDictionary });
     const measure = dictionaryPromptLength({ provider, endpoint });
     const scriptBias = this.getWhisperPrompt(apiSettings, null);
     const scriptBiasOverhead = scriptBias ? measure(scriptBias) + 1 : 0;
@@ -5462,7 +5467,7 @@ class AudioManager {
       ? null
       : this.getCustomDictionaryPromptTiers(dictionaryBudget, {
           sharedChars: sharedDictionaryPromptChars(maxPromptLength) - scriptBiasOverhead,
-          sharedWords: MAX_SHARED_KEYTERMS,
+          sharedWords: longDictionary ? SELF_HOSTED_LONG_SHARED_WORDS : MAX_SHARED_KEYTERMS,
           measure,
         });
     const promptDictionary = usesKeywords

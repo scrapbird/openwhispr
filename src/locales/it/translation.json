@@ -2403,6 +2403,8 @@
       },
       "fourierEnglishPilot": "Trascrive al termine della registrazione se la lingua selezionata è l’inglese e il dizionario è vuoto.",
       "transcriptionPreview": "Anteprima dal vivo",
+      "selfHostedLongDictionary": "Il server accetta un dizionario lungo",
+      "selfHostedLongDictionaryDescription": "Attivalo per un server di hotword come stt-server (Ribbon). Invia tutto il dizionario, fino a 600 parole condivise e dei plugin, invece delle ~60 che legge un modello Whisper.",
       "transcriptionPreviewDescription": "Mostra la trascrizione in una finestra flottante prima della correzione",
       "aec": {
         "toggle": {

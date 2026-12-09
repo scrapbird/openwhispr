@@ -70,8 +70,22 @@ export const TRANSCRIBE_PROMPT_CHARS = 8000;
 // purpose: custom and self-hosted endpoints take whatever model name the user
 // typed, and most of those servers are Whisper-family under a name that never
 // says "whisper".
-export function dictionaryPromptLimit({ provider = "", endpoint = "", model = "" } = {}) {
+// A self-hosted server the user marked as taking a long dictionary (a hotword
+// server such as the Ribbon/sherpa-onnx stt-server, which turns the prompt into
+// per-request hotwords) reads the whole prompt, so the Whisper window doesn't
+// apply. 600 words of names and jargon fit comfortably in this.
+export const SELF_HOSTED_LONG_PROMPT_CHARS = 16000;
+// Shared and context words such a server takes, matching MAX_SHERPA_HOTWORDS.
+export const SELF_HOSTED_LONG_SHARED_WORDS = 600;
+
+export function dictionaryPromptLimit({
+  provider = "",
+  endpoint = "",
+  model = "",
+  longDictionary = false,
+} = {}) {
   if (isGroqRoute(provider, endpoint)) return GROQ_PROMPT_BYTES;
+  if (longDictionary) return SELF_HOSTED_LONG_PROMPT_CHARS;
   if (model.toLowerCase().startsWith("gpt-4o")) return TRANSCRIBE_PROMPT_CHARS;
   if (usesTranscriptionKeywords(model)) return TRANSCRIPTION_OVERFLOW_PROMPT_CHARS;
   return WHISPER_PROMPT_CHARS;

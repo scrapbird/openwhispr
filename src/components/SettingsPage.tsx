@@ -526,6 +526,8 @@ function TranscriptionSection({
   );
   const selfHostedHeaders = useSettingsStore((s) => s.selfHostedSttHeaders.dictation);
   const setSelfHostedSttHeaders = useSettingsStore((s) => s.setSelfHostedSttHeaders);
+  const selfHostedLongDictionary = useSettingsStore((s) => s.selfHostedLongDictionary);
+  const setSelfHostedLongDictionary = useSettingsStore((s) => s.setSelfHostedLongDictionary);
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
   const managedAvailable = useManagedScopeResolution("transcription", "managed");
   const {
@@ -798,6 +800,22 @@ function TranscriptionSection({
                 headers={selfHostedHeaders}
                 onHeadersChange={(rows) => setSelfHostedSttHeaders("dictation", rows)}
               />
+              <SettingsPanel>
+                <SettingsPanelRow>
+                  <SettingsRow
+                    label={t("settingsPage.transcription.selfHostedLongDictionary")}
+                    description={t(
+                      "settingsPage.transcription.selfHostedLongDictionaryDescription"
+                    )}
+                  >
+                    <Toggle
+                      ariaLabel={t("settingsPage.transcription.selfHostedLongDictionary")}
+                      checked={selfHostedLongDictionary}
+                      onChange={setSelfHostedLongDictionary}
+                    />
+                  </SettingsRow>
+                </SettingsPanelRow>
+              </SettingsPanel>
               {previewAvailable && renderPreviewToggle()}
             </>
           )}

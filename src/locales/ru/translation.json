@@ -2405,6 +2405,8 @@
       },
       "fourierEnglishPilot": "Расшифровывает речь после записи, если выбран английский язык и словарь пуст.",
       "transcriptionPreview": "Предпросмотр транскрипции",
+      "selfHostedLongDictionary": "Сервер принимает длинный словарь",
+      "selfHostedLongDictionaryDescription": "Включите для сервера ключевых слов, например stt-server (Ribbon). Отправляет весь словарь, до 600 общих слов и слов плагинов, вместо ~60 слов, которые читает модель Whisper.",
       "transcriptionPreviewDescription": "Показывать транскрипцию в плавающем окне перед очисткой",
       "aec": {
         "toggle": {

@@ -6182,6 +6182,8 @@
       },
       "fourierEnglishPilot": "يبدأ النسخ عند انتهاء التسجيل إذا اخترت الإنجليزية وكان القاموس فارغًا.",
       "transcriptionPreview": "معاينة التفريغ المباشر",
+      "selfHostedLongDictionary": "الخادم يقبل قاموسًا طويلًا",
+      "selfHostedLongDictionaryDescription": "فعّله لخادم كلمات مفتاحية مثل stt-server (Ribbon). يرسل قاموسك كاملًا، حتى 600 كلمة مشتركة ومن الإضافات، بدلًا من نحو 60 كلمة يقرؤها نموذج Whisper.",
       "transcriptionPreviewDescription": "إظهار التفريغ في نافذة عائمة قبل التنقيح",
       "aec": {
         "toggle": {

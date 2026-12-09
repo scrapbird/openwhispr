@@ -2455,6 +2455,8 @@
       },
       "fourierEnglishPilot": "Transcribe al terminar la grabación si el idioma seleccionado es inglés y el diccionario está vacío.",
       "transcriptionPreview": "Vista previa en vivo",
+      "selfHostedLongDictionary": "El servidor admite un diccionario largo",
+      "selfHostedLongDictionaryDescription": "Actívalo para un servidor de palabras clave como stt-server (Ribbon). Envía todo tu diccionario, hasta 600 palabras compartidas y de complementos, en lugar de las ~60 que lee un modelo Whisper.",
       "transcriptionPreviewDescription": "Mostrar transcripción en una ventana flotante antes de la corrección",
       "aec": {
         "toggle": {

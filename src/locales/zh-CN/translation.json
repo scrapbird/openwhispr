@@ -2403,6 +2403,8 @@
       },
       "fourierEnglishPilot": "选择英语且词典为空时，在录音结束后转写。",
       "transcriptionPreview": "实时转录预览",
+      "selfHostedLongDictionary": "服务器支持长词典",
+      "selfHostedLongDictionaryDescription": "适用于 stt-server（Ribbon）等热词服务器。发送整个词典，包括最多 600 个共享词和插件词，而不是 Whisper 模型只读取的约 60 个词。",
       "transcriptionPreviewDescription": "在浮动窗口中显示转录结果，然后再进行文本整理",
       "aec": {
         "toggle": {

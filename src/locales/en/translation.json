@@ -3175,6 +3175,8 @@
       },
       "fourierEnglishPilot": "Transcribe after release when English is selected and the dictionary is empty.",
       "transcriptionPreview": "Live Transcription Preview",
+      "selfHostedLongDictionary": "Server takes a long dictionary",
+      "selfHostedLongDictionaryDescription": "Turn on for a hotword server such as stt-server (Ribbon). It sends your whole dictionary, up to 600 shared and plugin words, instead of the ~60 words a Whisper model reads.",
       "transcriptionPreviewDescription": "Show transcription in a floating window before cleanup",
       "aec": {
         "toggle": {
