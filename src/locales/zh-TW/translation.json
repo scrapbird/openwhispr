@@ -60,6 +60,9 @@
         "description": "麥克風在音訊介面上插入的輸入孔。如果筆記錄音聽不到接在第二個輸入孔的麥克風，請選擇輸入 2。",
         "input1": "輸入 1",
         "input2": "輸入 2"
+      },
+      "selfHosted": {
+        "description": "筆記錄音會以每段 5 秒的方式將音訊傳送到此伺服器，並使用為聽寫伺服器設定的自訂標頭。"
       }
     }
   },
@@ -4360,7 +4363,9 @@
       "description": "轉錄與結構化摘要",
       "back": "返回",
       "restrictedByOrg": "會議轉錄已被您的組織限制。",
-      "unsupportedSelfHosted": "筆記錄音尚不支援自架端點。請開啟設定，選擇本機或支援串流的服務商。",
+      "selfHostedUrlMissing": "請先在「設定」→「筆記錄音」中新增自架伺服器 URL。",
+      "selfHostedUrlInvalid": "筆記錄音的自架伺服器 URL 無效。請使用 https 位址；區域網路中的伺服器也可使用 http。",
+      "selfHostedChunkFailed": "你的自架伺服器無法轉寫此錄音的部分內容。請確認伺服器正在執行且可以連線。",
       "unsupportedProvider": "筆記錄音無法使用 {{provider}} 進行即時轉錄。請開啟設定，選擇本機或支援串流的服務商。",
       "noProviderSelected": "尚未為筆記錄音選擇服務商。請開啟設定，選擇本機或支援串流的服務商。",
       "signInRequired": "筆記錄音需要登入，請先登入。",

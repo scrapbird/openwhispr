@@ -37,6 +37,9 @@ function policyRefusalKey(snapshot) {
 }
 
 function realtimeSelection(options = {}, provider = options.provider ?? "openai-realtime") {
+  // Note Recording's self-hosted server rides the local lane but leaves the device.
+  if (provider === "local" && options.localProvider === "self-hosted")
+    return { mode: "self-hosted", provider: "self-hosted" };
   if (provider === "local") return { mode: "local", provider };
   if (provider === "enterprise-realtime")
     return { mode: "enterprise", provider: options.managedContext?.provider };
@@ -160,6 +163,9 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
   if (channel === "batch-transcription") return transcription(args[0]);
   if (["cloud-transcribe", "transcribe-audio-file-cloud"].includes(channel))
     return transcription({ mode: "openwhispr", provider: "" });
+  // The live preview of self-hosted dictation posts chunks to the user's server.
+  if (channel === "start-dictation-preview" && args[0]?.provider === "self-hosted")
+    return transcription({ mode: "self-hosted", provider: "self-hosted" });
   if (
     [
       "transcribe-local-whisper",

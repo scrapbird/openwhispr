@@ -1,7 +1,7 @@
 import { getCleanupSystemPrompt } from "../config/prompts";
 import { getSettings } from "../stores/settingsStore";
 import { resolveCleanupLanguage, type ChineseScriptTarget } from "../utils/chineseScript";
-import { getLlmDictionaryWords, withContextWords } from "../utils/snippets";
+import { CLEANUP_SHARED_LIMITS, getLlmDictionaryWords, withContextWords } from "../utils/snippets";
 import type { InferenceScope } from "../config/inferenceScopes";
 import type { DictationToneStyle } from "../config/toneStyle";
 import type { ScreenContextImage } from "../types/electron";
@@ -66,8 +66,15 @@ export abstract class BaseReasoningService {
     return withContextWords(getSettings(), config?.contextWords);
   }
 
+  // Dictation cleanup takes the larger shared-word share (see
+  // CLEANUP_SHARED_LIMITS); agent, translation and the rest keep the default.
+  // OpenWhispr Cloud cleanup builds its dictionary elsewhere (openwhispr.ts).
   protected getCustomDictionary(config?: ReasoningConfig): string[] {
-    return getLlmDictionaryWords(this.getDictionarySettings(config), { includeTriggers: true });
+    return getLlmDictionaryWords(
+      this.getDictionarySettings(config),
+      { includeTriggers: true },
+      config?.inferenceScope === "dictationCleanup" ? CLEANUP_SHARED_LIMITS : undefined
+    );
   }
 
   // Auto must remain auto here: zh-CN/zh-TW instructions make cleanup write its

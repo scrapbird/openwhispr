@@ -1844,6 +1844,49 @@ class AudioManager {
     return Boolean(getSettings().useLocalWhisper) && !getManagedTranscriptionResolution();
   }
 
+  // Self-hosted batch dictation previews through main too: main posts each
+  // 1.5 s chunk to the same server the final upload goes to. Only the batch
+  // route qualifies (Orukeet's own streaming socket has no chunked preview),
+  // and anything the route resolver refuses, such as a policy restriction,
+  // leaves the preview off.
+  _selfHostedPreviewRoute(settings = getSettings()) {
+    if (settings.useLocalWhisper || getManagedTranscriptionResolution()) return null;
+    if (settings.cloudTranscriptionMode === "openwhispr") return null;
+    if (!isSelfHostedTranscription(settings) || this.shouldUseStreaming()) return null;
+    try {
+      const language = getBaseLanguageCode(this.getEffectiveSttLanguage(settings));
+      const route = this.resolveBatchRoute(
+        settings,
+        this.getTranscriptionModel(),
+        language ?? "auto"
+      );
+      return route.transport === "http-batch" && route.provider === "self-hosted" ? route : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // What main needs to preview self-hosted dictation: the batch route's server,
+  // model and language, and the dictionary prompt the final upload will send.
+  _selfHostedPreviewOptions(route, settings = getSettings()) {
+    // The model field the upload sends, which names a model even when the
+    // server setting leaves it blank.
+    const model = this.getTranscriptionModel();
+    const { dictionaryPrompt, sendsDictionary } = this.buildBatchDictionaryPrompt(settings, {
+      provider: settings.cloudTranscriptionProvider || "openai",
+      endpoint: route.endpoint,
+      model,
+    });
+    return {
+      provider: "self-hosted",
+      model: model || null,
+      endpoint: route.endpoint,
+      language: route.language ?? null,
+      prompt: sendsDictionary && dictionaryPrompt ? dictionaryPrompt : null,
+      keyRef: route.auth?.keyRef === "custom" ? "custom" : null,
+    };
+  }
+
   // Offline local engines decode a renderer-captured 16 kHz WAV as-is, so the
   // batch recorder gets a PCM shadow (PcmTap). Online models commit their own
   // stream and every cloud lane wants the smaller WebM, so those get none.
@@ -2132,7 +2175,16 @@ class AudioManager {
       // Online models stream+commit during capture, so PCM runs even with preview off.
       const streamingCommit = useLocalWhisper && isNvidia && isOnlineParakeetModel(parakeetModel);
       this._streamingCommitActive = false;
-      if (this._runsLocalPreview() && (showTranscriptionPreview || streamingCommit)) {
+      const runsLocalPreview = this._runsLocalPreview();
+      const selfHostedPreviewRoute =
+        !runsLocalPreview &&
+        shouldDisplayDictationPreview(showTranscriptionPreview, this.voiceAgentRequested)
+          ? this._selfHostedPreviewRoute()
+          : null;
+      if (
+        (runsLocalPreview && (showTranscriptionPreview || streamingCommit)) ||
+        selfHostedPreviewRoute
+      ) {
         try {
           this._previewAudioContext = new AudioContext({ sampleRate: 16000 });
           this._previewSource = this._previewAudioContext.createMediaStreamSource(micStream);
@@ -2156,22 +2208,31 @@ class AudioManager {
           };
           this._previewSource.connect(this._previewProcessor);
 
-          const model = isNvidia
-            ? parakeetModel
-            : localTranscriptionProvider === "cohere"
-              ? cohereModel
-              : whisperModel;
-          const language = getBaseLanguageCode(getSettings().preferredLanguage);
-          window.electronAPI?.startDictationPreview?.({
-            provider: localTranscriptionProvider,
-            model,
-            language,
-            display: shouldDisplayDictationPreview(
-              showTranscriptionPreview,
-              this.voiceAgentRequested
-            ),
-          });
-          this._streamingCommitActive = streamingCommit;
+          const display = shouldDisplayDictationPreview(
+            showTranscriptionPreview,
+            this.voiceAgentRequested
+          );
+          if (selfHostedPreviewRoute) {
+            window.electronAPI?.startDictationPreview?.({
+              ...this._selfHostedPreviewOptions(selfHostedPreviewRoute),
+              display,
+            });
+          } else {
+            const model = isNvidia
+              ? parakeetModel
+              : localTranscriptionProvider === "cohere"
+                ? cohereModel
+                : whisperModel;
+            const language = getBaseLanguageCode(getSettings().preferredLanguage);
+            window.electronAPI?.startDictationPreview?.({
+              provider: localTranscriptionProvider,
+              model,
+              language,
+              display,
+            });
+            // Streaming commit is a local online-model feature only.
+            this._streamingCommitActive = streamingCommit;
+          }
         } catch (e) {
           logger.warn("Preview worklet setup failed", { error: e.message }, "audio");
         }
@@ -4954,55 +5015,19 @@ class AudioManager {
       }
 
       const endpoint = this.getTranscriptionEndpoint(route);
-      // OpenRouter drops `prompt` on this path (see dictionaryPromptCap), so the
-      // dictionary stays on the device there and nothing can echo it back.
-      const sendsDictionary = dictionaryReachesTranscriptionModel(endpoint);
 
-      // gpt-transcribe takes the dictionary on its own keywords[] channel (see
-      // dictionaryKeywords), highest priority first so the keyword cap only ever
-      // drops shared words, of which it gets MAX_SHARED_KEYTERMS at most. Its
-      // prompt carries only the Chinese script bias and the terms past the
-      // keyword cap.
-      const usesKeywords = usesTranscriptionKeywords(model);
-      const keywordDictionary = usesKeywords
-        ? getKeywordDictionaryWords(this.transcriptionHintSettings(apiSettings)).join(", ") || null
-        : null;
-
-      // Prompt budgets follow each provider's real limit (see dictionaryPromptCap):
-      // Groq's 896-byte request cap, the Whisper decoders' window, and a far
-      // larger context guard for the 4o transcribe models, which are LLMs and
-      // read the whole thing. The script bias shares the budget, so the
-      // dictionary gets what it leaves, cut between whole terms. Every length
-      // checked against the budget is counted the provider's way (`measure`).
-      const maxPromptLength = dictionaryPromptLimit({ provider, endpoint, model });
-      const measure = dictionaryPromptLength({ provider, endpoint });
-      const scriptBias = this.getWhisperPrompt(apiSettings, null);
-      const scriptBiasOverhead = scriptBias ? measure(scriptBias) + 1 : 0;
-      const dictionaryBudget = Math.max(0, maxPromptLength - scriptBiasOverhead);
-      const uncutDictionary = usesKeywords
-        ? dictionaryKeywordOverflow(keywordDictionary)
-        : this.getCustomDictionaryPrompt(Infinity);
-      // Shared words get the same limits as on every other STT path: at most
-      // MAX_SHARED_KEYTERMS, and on a Whisper decoder only what it reads.
-      const promptDictionaryTiers = usesKeywords
-        ? null
-        : this.getCustomDictionaryPromptTiers(dictionaryBudget, {
-            sharedChars: sharedDictionaryPromptChars(maxPromptLength) - scriptBiasOverhead,
-            sharedWords: MAX_SHARED_KEYTERMS,
-            measure,
-          });
-      const promptDictionary = usesKeywords
-        ? formatDictionaryPrompt([uncutDictionary?.split(", ") ?? []], dictionaryBudget, {
-            measure,
-          }) || null
-        : joinDictionaryPromptTiers(promptDictionaryTiers) || null;
-      // An echo of the user's own words is checked on its own too (isDictionaryEcho).
-      const personalEchoPrompt = usesKeywords
-        ? this.getPersonalDictionaryPrompt(apiSettings)
-        : promptDictionaryTiers[0].join(", ") || null;
-      const promptTruncated = (promptDictionary?.length ?? 0) < (uncutDictionary?.length ?? 0);
-      // Echoes are classified against this exact string (see dictionaryPromptCap).
-      const dictionaryPrompt = this.getWhisperPrompt(apiSettings, promptDictionary);
+      const {
+        sendsDictionary,
+        usesKeywords,
+        keywordDictionary,
+        maxPromptLength,
+        measure,
+        uncutDictionary,
+        promptDictionary,
+        personalEchoPrompt,
+        promptTruncated,
+        dictionaryPrompt,
+      } = this.buildBatchDictionaryPrompt(apiSettings, { provider, endpoint, model });
       if (dictionaryPrompt && sendsDictionary && model !== "orukeet-v0.1.0") {
         if (promptTruncated) {
           logger.debug(
@@ -5398,6 +5423,72 @@ class AudioManager {
         this._activeTranscriptionAbortController = null;
       }
     }
+  }
+
+  // The dictionary prompt a batch upload sends, with what its echo checks and
+  // logging need. Shared by the upload itself and the self-hosted live preview,
+  // so a preview chunk carries exactly the prompt the final transcript will.
+  buildBatchDictionaryPrompt(apiSettings, { provider, endpoint, model }) {
+    // OpenRouter drops `prompt` on this path (see dictionaryPromptCap), so the
+    // dictionary stays on the device there and nothing can echo it back.
+    const sendsDictionary = dictionaryReachesTranscriptionModel(endpoint);
+    // gpt-transcribe takes the dictionary on its own keywords[] channel (see
+    // dictionaryKeywords), highest priority first so the keyword cap only ever
+    // drops shared words, of which it gets MAX_SHARED_KEYTERMS at most. Its
+    // prompt carries only the Chinese script bias and the terms past the
+    // keyword cap.
+    const usesKeywords = usesTranscriptionKeywords(model);
+    const keywordDictionary = usesKeywords
+      ? getKeywordDictionaryWords(this.transcriptionHintSettings(apiSettings)).join(", ") || null
+      : null;
+
+    // Prompt budgets follow each provider's real limit (see dictionaryPromptCap):
+    // Groq's 896-byte request cap, the Whisper decoders' window, and a far
+    // larger context guard for the 4o transcribe models, which are LLMs and
+    // read the whole thing. The script bias shares the budget, so the
+    // dictionary gets what it leaves, cut between whole terms. Every length
+    // checked against the budget is counted the provider's way (`measure`).
+    const maxPromptLength = dictionaryPromptLimit({ provider, endpoint, model });
+    const measure = dictionaryPromptLength({ provider, endpoint });
+    const scriptBias = this.getWhisperPrompt(apiSettings, null);
+    const scriptBiasOverhead = scriptBias ? measure(scriptBias) + 1 : 0;
+    const dictionaryBudget = Math.max(0, maxPromptLength - scriptBiasOverhead);
+    const uncutDictionary = usesKeywords
+      ? dictionaryKeywordOverflow(keywordDictionary)
+      : this.getCustomDictionaryPrompt(Infinity);
+    // Shared words get the same limits as on every other STT path: at most
+    // MAX_SHARED_KEYTERMS, and on a Whisper decoder only what it reads.
+    const promptDictionaryTiers = usesKeywords
+      ? null
+      : this.getCustomDictionaryPromptTiers(dictionaryBudget, {
+          sharedChars: sharedDictionaryPromptChars(maxPromptLength) - scriptBiasOverhead,
+          sharedWords: MAX_SHARED_KEYTERMS,
+          measure,
+        });
+    const promptDictionary = usesKeywords
+      ? formatDictionaryPrompt([uncutDictionary?.split(", ") ?? []], dictionaryBudget, {
+          measure,
+        }) || null
+      : joinDictionaryPromptTiers(promptDictionaryTiers) || null;
+    // An echo of the user's own words is checked on its own too (isDictionaryEcho).
+    const personalEchoPrompt = usesKeywords
+      ? this.getPersonalDictionaryPrompt(apiSettings)
+      : promptDictionaryTiers[0].join(", ") || null;
+    const promptTruncated = (promptDictionary?.length ?? 0) < (uncutDictionary?.length ?? 0);
+    // Echoes are classified against this exact string (see dictionaryPromptCap).
+    const dictionaryPrompt = this.getWhisperPrompt(apiSettings, promptDictionary);
+    return {
+      sendsDictionary,
+      usesKeywords,
+      keywordDictionary,
+      maxPromptLength,
+      measure,
+      uncutDictionary,
+      promptDictionary,
+      personalEchoPrompt,
+      promptTruncated,
+      dictionaryPrompt,
+    };
   }
 
   getTranscriptionModel() {

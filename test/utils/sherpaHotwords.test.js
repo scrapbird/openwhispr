@@ -6,6 +6,7 @@ const load = () => import("../../src/utils/sherpaHotwords.js");
 test("only measured models get a hotword score", async () => {
   const { getSherpaHotwordsScore } = await load();
   assert.equal(getSherpaHotwordsScore("orukeet-v0.1.0"), 2);
+  assert.equal(getSherpaHotwordsScore("openwhispr-ribbon-1"), 2);
   for (const model of [
     "parakeet-tdt-0.6b-v3",
     "parakeet-unified-en-0.6b",

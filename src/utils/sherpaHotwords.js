@@ -6,10 +6,18 @@
 // 4, and inserted names at 3 once the list reached ~270 words. Other models
 // decode without the dictionary until measured (Parakeet Unified ignored a
 // bonus of 3 and collapsed at 8).
-const HOTWORDS_SCORES = { "orukeet-v0.1.0": 2 };
+//
+// Ribbon 1 (measured on 12 English dictation takes, 40 jargon terms): with no
+// hotwords 41% of terms came out spelled exactly; at a bonus of 2 that rose to
+// 56% on 60- and 300-word lists and 54% on 600, with no dictionary word
+// inserted into speech that had none. A bonus of 3 read 59% on short lists but
+// cost more on plain speech at 600 words, so 2 holds across list sizes.
+const HOTWORDS_SCORES = { "orukeet-v0.1.0": 2, "openwhispr-ribbon-1": 2 };
 
-// Every extra word is one more chance to resemble ordinary speech.
-export const MAX_SHERPA_HOTWORDS = 100;
+// Every extra word is one more chance to resemble ordinary speech. At a bonus
+// of 2, Ribbon and Orukeet matched their short-list accuracy at 300 words and
+// made one slip on plain speech at 600; past that is unmeasured.
+export const MAX_SHERPA_HOTWORDS = 600;
 
 export function getSherpaHotwordsScore(modelName) {
   return Object.hasOwn(HOTWORDS_SCORES, modelName) ? HOTWORDS_SCORES[modelName] : null;

@@ -365,7 +365,10 @@ test("start sets the mic alignment strategy from the plan, then from the start r
 
 // Runs the real local chunk decode over a stubbed engine whose result the
 // test releases, to see what reaches the meeting window afterwards.
-function chunkHarness({ entries = [localBufferEntry(Buffer.alloc(4), { capturedAt: 0 })] } = {}) {
+function chunkHarness({
+  entries = [localBufferEntry(Buffer.alloc(4), { capturedAt: 0 })],
+  provider = "nvidia",
+} = {}) {
   const decode = deferred();
   const finals = [];
   const finalSegments = [];
@@ -383,6 +386,9 @@ function chunkHarness({ entries = [localBufferEntry(Buffer.alloc(4), { capturedA
     isLocalModelPolicyRefusal: (error) => error?.code?.startsWith("POLICY_"),
     fragmentFilterLanguages,
     isWrongScriptFragment,
+    provider,
+    SELF_HOSTED_MEETING_CHUNK_TIMEOUT_MS: 30_000,
+    AbortSignal,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -390,8 +396,10 @@ function chunkHarness({ entries = [localBufferEntry(Buffer.alloc(4), { capturedA
     const meetingConnectionOptions = { language: "en" };
     const meetingLocalBuffers = { mic: [], system: [] };
     const meetingLocalWin = { isDestroyed: () => false, webContents: { send: (channel, payload) => finals.push({ channel, payload }) } };
-    const meetingLocalProvider = "nvidia";
-    const meetingLocalModel = "parakeet";
+    const meetingLocalProvider = provider;
+    const meetingLocalModel = provider === "self-hosted" ? "whisper-large-v3" : "parakeet";
+    const meetingLocalEndpoint = "http://192.168.1.5:8178/v1/audio/transcriptions";
+    let meetingSelfHostedErrorReported = false;
     const meetingLocalLanguage = "en";
     const LOCAL_MEETING_CHUNK_INTERVAL_MS = 5000;
     const meetingEchoLeakDetector = { isSystemSpeaking: () => false };
@@ -808,4 +816,138 @@ test("speaker evidence follows the oldest decoding or queued system audio", asyn
   mic.resolve();
   await decoding;
   assert.equal(api.oldestPendingLocalSystemAudio(), T + 5000);
+});
+
+// Note Recording on a self-hosted server: the chunk goes to the user's server
+// with dictation's headers, and no local model or model lease is involved.
+function selfHostedChunkHarness(respond) {
+  const harness = chunkHarness({ provider: "self-hosted" });
+  const { context } = harness;
+  const posts = [];
+  const policyChecks = [];
+  context.transcribeSelfHostedChunk = async (wav, options) => {
+    posts.push({ wav, options });
+    return respond(posts.length);
+  };
+  context.selfHostedRequest = (surface, route) => ({
+    headers: { "x-api-key": "dictation-secret" },
+    redirect: "error",
+    surface,
+    route,
+  });
+  context.proxyFetch = async () => {
+    throw new Error("the chunk helper is stubbed");
+  };
+  context.assertMeetingProductAllowed = (options) => policyChecks.push(options);
+  context._localModelPolicy = {
+    runWithLease: () => {
+      throw new Error("a self-hosted chunk never runs under a local model lease");
+    },
+    assertCurrent() {},
+  };
+  return { ...harness, posts, policyChecks };
+}
+
+test("a self-hosted meeting chunk posts to the note's server and lands as a final", async () => {
+  const { context, posts, policyChecks, finals } = selfHostedChunkHarness(() => ({
+    success: true,
+    text: "from my server",
+  }));
+  context._activeLocalMeetingLease = null;
+  await context.transcribe("system");
+
+  assert.equal(posts.length, 1);
+  const { options } = posts[0];
+  assert.equal(options.endpoint, "http://192.168.1.5:8178/v1/audio/transcriptions");
+  assert.equal(options.model, "whisper-large-v3");
+  assert.equal(options.language, "en");
+  assert.equal(options.request.surface, "dictation", "notes share dictation's headers");
+  assert.equal(options.request.route.auth.keyRef, null);
+  assert.ok(options.signal, "a hung server can't hold up the stop's final pass");
+  assert.equal(policyChecks.length, 2, "checked before the post and before the text lands");
+  assert.deepEqual(plain(finals), ["from my server"]);
+});
+
+test("a failing self-hosted server is reported once per recording", async () => {
+  const { context, finals } = selfHostedChunkHarness(() => ({
+    success: false,
+    error: "Self-hosted server returned 502",
+    code: "HTTP_ERROR",
+  }));
+  await context.transcribe("system");
+  await context.transcribe("mic");
+  assert.deepEqual(plain(finals), [
+    { channel: "meeting-transcription-error", payload: "selfHostedChunkFailed" },
+  ]);
+});
+
+test("a self-hosted chunk the device policy blocks stops the meeting", async () => {
+  const { context, finals } = selfHostedChunkHarness(() => ({
+    success: false,
+    error: "Blocked by device policy",
+    code: "DEVICE_POLICY_BLOCKED",
+  }));
+  const stopped = [];
+  context._stopMeetingForPolicy = (reason) => stopped.push(reason);
+  await context.transcribe("system");
+  assert.deepEqual(stopped, ["policyRestricted"]);
+  assert.deepEqual(plain(finals), []);
+});
+
+test("a self-hosted meeting starts on the local lane without a local model or lease", async () => {
+  const { api, context, events } = harness();
+  const checked = [];
+  context.assertMeetingProductAllowed = (options) => checked.push(options.localProvider);
+  context._localModelPolicy = {
+    authorize: async () => {
+      throw new Error("a self-hosted meeting asks for no local model lease");
+    },
+  };
+  context.whisperManager.isModelDownloaded = () => {
+    throw new Error("a self-hosted meeting checks no local model");
+  };
+
+  const result = await api.start({
+    provider: "local",
+    localProvider: "self-hosted",
+    localModel: null,
+    endpoint: "http://192.168.1.5:8178/v1/audio/transcriptions",
+    sessionId: "self-hosted",
+  });
+
+  assert.equal(result.success, true);
+  assert.deepEqual(checked, ["self-hosted"]);
+  assert.equal(context._activeLocalMeetingLease, null);
+  assert.ok(events.includes("chunk-timer"));
+});
+
+test("a self-hosted meeting without a server is refused before capture", async () => {
+  const { api, context, events } = harness();
+  context.assertMeetingProductAllowed = () => {};
+  const result = await api.start({
+    provider: "local",
+    localProvider: "self-hosted",
+    sessionId: "no-server",
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.code, "SELF_HOSTED_URL_MISSING");
+  assert.equal(
+    events.some((event) => event.startsWith("strategy:")),
+    false
+  );
+});
+
+test("a self-hosted meeting the policy refuses never starts", async () => {
+  const { api, context } = harness();
+  context.assertMeetingProductAllowed = () => {
+    throw Object.assign(new Error("blocked"), { code: "DEVICE_POLICY_BLOCKED" });
+  };
+  const result = await api.start({
+    provider: "local",
+    localProvider: "self-hosted",
+    endpoint: "http://192.168.1.5:8178/v1/audio/transcriptions",
+    sessionId: "blocked",
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
 });

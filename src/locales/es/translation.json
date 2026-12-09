@@ -60,6 +60,9 @@
         "description": "La entrada de la interfaz de audio a la que está conectado tu micrófono. Elige Entrada 2 si la grabación de notas no oye nada de un micrófono conectado a la segunda entrada.",
         "input1": "Entrada 1",
         "input2": "Entrada 2"
+      },
+      "selfHosted": {
+        "description": "La grabación de notas envía el audio a este servidor en fragmentos de 5 segundos. Usa los encabezados personalizados del servidor de dictado."
       }
     }
   },
@@ -4414,7 +4417,9 @@
       "description": "Transcripciones y resúmenes estructurados",
       "back": "Atrás",
       "restrictedByOrg": "La transcripción de reuniones está restringida por tu organización.",
-      "unsupportedSelfHosted": "La grabación de notas aún no puede usar un servidor propio. Abre Ajustes y elige Local o un proveedor de streaming.",
+      "selfHostedUrlMissing": "Primero añade la URL de un servidor autoalojado en Ajustes → Grabación de notas.",
+      "selfHostedUrlInvalid": "La URL del servidor autoalojado para la grabación de notas no es válida. Usa una dirección https, o http para un servidor de tu red local.",
+      "selfHostedChunkFailed": "Tu servidor autoalojado no pudo transcribir parte de esta grabación. Comprueba que esté en funcionamiento y accesible.",
       "unsupportedProvider": "La grabación de notas no puede usar {{provider}} para transcripción en vivo. Abre Ajustes y elige Local o un proveedor de streaming.",
       "noProviderSelected": "No hay ningún proveedor seleccionado para la grabación de notas. Abre Ajustes y elige Local o un proveedor de streaming.",
       "signInRequired": "La grabación de notas requiere iniciar sesión. Por favor, inicia sesión.",

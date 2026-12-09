@@ -12,6 +12,7 @@ const {
   MAX_SHARED_KEYTERMS,
   MAX_SHARED_WORDS_IN_LLM_PROMPTS,
   MAX_SHARED_CHARS_IN_LLM_PROMPTS,
+  CLEANUP_SHARED_LIMITS,
   getKeywordDictionaryWords,
   splitSharedDictionaryWords,
   toCloudDictionaryFields,
@@ -501,6 +502,23 @@ test("LLM prompts get every personal word and at most 200 shared ones", () => {
   const withoutTriggers = getLlmDictionaryWords(settings, { includeTriggers: false });
   assert.deepEqual(withoutTriggers.slice(0, 3), ["Piha", "Biscuit", "Kube"]);
   assert.equal(withoutTriggers.length, 2 + 200);
+});
+
+test("dictation cleanup limits carry up to 600 shared and context words", () => {
+  assert.deepEqual(CLEANUP_SHARED_LIMITS, { words: 600, chars: 6000 });
+  const settings = withContextWords(
+    {
+      customDictionary: ["Piha"],
+      sharedDictionaryHints: { space: [], workspace: teamWords("T", 300) },
+    },
+    teamWords("Ctx", 500)
+  );
+  const words = getLlmDictionaryWords(settings, { includeTriggers: true }, CLEANUP_SHARED_LIMITS);
+  assert.equal(words[0], "Piha");
+  assert.equal(words.length, 1 + 600);
+  assert.ok(words.includes("Ctx0"), "context words follow the shared ones");
+  // The default stays at 200 for every other prompt.
+  assert.equal(getLlmDictionaryWords(settings, { includeTriggers: true }).length, 1 + 200);
 });
 
 test("LLM prompts carry at most 2,000 characters of shared words, personal words whole", () => {

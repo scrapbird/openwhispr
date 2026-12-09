@@ -4,7 +4,13 @@ export function supportsLiveTranscriptionPreview(
   mode: InferenceMode,
   selectedCloudModelStreams = false
 ): boolean {
-  return mode === "local" || (mode === "providers" && selectedCloudModelStreams);
+  // Self-hosted servers are batch-only, so main previews them in 1.5 s chunks
+  // as it does local engines.
+  return (
+    mode === "local" ||
+    mode === "self-hosted" ||
+    (mode === "providers" && selectedCloudModelStreams)
+  );
 }
 
 export function buildLiveTranscriptionPreview(committedText = "", partialText = ""): string {

@@ -293,13 +293,17 @@ const getMeetingTranscriptionOptions = (cloudForThisRecording = false) => {
       sarvamMode: state.meetingSarvamMode,
       cortiEnvironment: state.cortiEnvironment,
       cortiTenant: state.cortiTenant,
+      remoteTranscriptionUrl: resolved.remoteTranscriptionUrl,
+      remoteTranscriptionModel: resolved.remoteTranscriptionModel,
       keyterms:
         resolved.cloudTranscriptionProvider === "sarvam"
           ? getEffectiveDictionaryWords(state)
           : getKeytermDictionaryWords(state).filter(Boolean),
     }),
     // A model revoked mid-start stays blank for main to refuse, not the default chosen above.
-    ...(!cloudForThisRecording && state.policyBlockedLocalScopes?.includes("meeting")
+    ...(!cloudForThisRecording &&
+    resolved.transcriptionMode !== "self-hosted" &&
+    state.policyBlockedLocalScopes?.includes("meeting")
       ? { localModel: "" }
       : {}),
     enterpriseIdentity,
@@ -753,7 +757,13 @@ async function resolveReadyMeetingStart(
   const { args } = pending;
   const options = getMeetingTranscriptionOptions();
   const start = { args, options };
-  if (options.provider !== "local" || !("localProvider" in options)) return start;
+  // A self-hosted server has no local model to check or recover.
+  if (
+    options.provider !== "local" ||
+    !("localProvider" in options) ||
+    options.localProvider === "self-hosted"
+  )
+    return start;
 
   const removed = getSettings().meetingRemovedLocalModel;
   const modelId = removed || options.localModel;

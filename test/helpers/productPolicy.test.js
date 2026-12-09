@@ -264,3 +264,25 @@ test("an Anthropic-only workspace blocks platform web search and gates screensho
   single[3].managedContext = { inferenceScope: "dictationAgent" };
   assert.equal(allowed("process-enterprise-reasoning", single), false);
 });
+
+test("self-hosted meetings and previews are judged as self-hosted, not local", () => {
+  const policy = defaultDevicePolicy();
+  const snapshot = { success: true, managed: true, policy };
+  const allowed = (channel, args) => productOperationAllowed(snapshot, "1.11.2", channel, args);
+  const selfHostedMeeting = [{ provider: "local", localProvider: "self-hosted" }];
+  const localMeeting = [{ provider: "local", localProvider: "whisper" }];
+  const selfHostedPreview = [{ provider: "self-hosted" }];
+  const localPreview = [{ provider: "whisper" }];
+
+  policy.transcription.allowedModes = ["local"];
+  assert.equal(allowed("meeting-transcription", selfHostedMeeting), false);
+  assert.equal(allowed("meeting-transcription", localMeeting), true);
+  assert.equal(allowed("start-dictation-preview", selfHostedPreview), false);
+  assert.equal(allowed("start-dictation-preview", localPreview), true);
+
+  policy.transcription.allowedModes = ["self-hosted"];
+  assert.equal(allowed("meeting-transcription", selfHostedMeeting), true);
+  assert.equal(allowed("meeting-transcription", localMeeting), false);
+  assert.equal(allowed("start-dictation-preview", selfHostedPreview), true);
+  assert.equal(allowed("start-dictation-preview", localPreview), false);
+});

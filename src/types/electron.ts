@@ -4634,9 +4634,17 @@ declare global {
       onPreviewResult?: (callback: (payload: { text: string }) => void) => () => void;
       onPreviewHide?: (callback: () => void) => () => void;
       startDictationPreview?: (opts: {
+        /** A local engine, or "self-hosted" for the user's own batch server. */
         provider: string;
-        model: string;
-        language?: string;
+        /** Self-hosted servers may take no model. */
+        model: string | null;
+        language?: string | null;
+        /** Self-hosted only: the batch endpoint each chunk is posted to. */
+        endpoint?: string;
+        /** Self-hosted only: the dictionary prompt the final upload sends. */
+        prompt?: string | null;
+        /** Self-hosted only: "custom" when the route authenticates with the custom key. */
+        keyRef?: "custom" | null;
         display?: boolean;
       }) => Promise<{ success: boolean; error?: string; code?: string }>;
       stopDictationPreview?: (opts?: { showCleanup?: boolean; flushed?: boolean }) => Promise<{

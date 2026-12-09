@@ -783,18 +783,23 @@ function TranscriptionSection({
           )}
           {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
           {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
-          {previewAvailable && renderPreviewToggle()}
+          {previewAvailable &&
+            effectiveTranscriptionMode !== "self-hosted" &&
+            renderPreviewToggle()}
 
           {effectiveTranscriptionMode === "self-hosted" && (
-            <SelfHostedPanel
-              service="transcription"
-              url={remoteTranscriptionUrl}
-              onUrlChange={setRemoteTranscriptionUrl}
-              model={remoteTranscriptionModel}
-              onModelChange={setRemoteTranscriptionModel}
-              headers={selfHostedHeaders}
-              onHeadersChange={(rows) => setSelfHostedSttHeaders("dictation", rows)}
-            />
+            <>
+              <SelfHostedPanel
+                service="transcription"
+                url={remoteTranscriptionUrl}
+                onUrlChange={setRemoteTranscriptionUrl}
+                model={remoteTranscriptionModel}
+                onModelChange={setRemoteTranscriptionModel}
+                headers={selfHostedHeaders}
+                onHeadersChange={(rows) => setSelfHostedSttHeaders("dictation", rows)}
+              />
+              {previewAvailable && renderPreviewToggle()}
+            </>
           )}
         </>
       )}

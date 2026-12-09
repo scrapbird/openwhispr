@@ -531,20 +531,28 @@ export function getKeywordDictionaryWords(settings?: DictionaryHintSettings | nu
   return withSharedCapped(getDictionaryHintTiers(settings), { words: MAX_SHARED_KEYTERMS });
 }
 
+// Dictation cleanup on the user's own models (BYOK, LAN, local) takes a larger
+// share: the words a transcription model missed can still be put right there,
+// and those requests carry only the transcript besides. Matches
+// MAX_SHERPA_HOTWORDS, so a list a local model hears whole is cleaned up whole.
+export const CLEANUP_SHARED_LIMITS = { words: 600, chars: 6000 } as const;
+
 /**
  * Dictionary words for LLM prompts (cleanup, agent, translation, chat, notes):
  * every personal word (and snippet trigger when asked for), at most
- * MAX_SHARED_WORDS_IN_LLM_PROMPTS shared ones in MAX_SHARED_CHARS_IN_LLM_PROMPTS.
+ * MAX_SHARED_WORDS_IN_LLM_PROMPTS shared ones in MAX_SHARED_CHARS_IN_LLM_PROMPTS
+ * unless the caller names its own limits.
  */
 export function getLlmDictionaryWords(
   settings: DictionaryHintSettings | null | undefined,
-  { includeTriggers }: { includeTriggers: boolean }
-): string[] {
-  const tiers = includeTriggers ? getDictionaryHintTiers(settings) : effectiveTiers(settings);
-  return withSharedCapped(tiers, {
+  { includeTriggers }: { includeTriggers: boolean },
+  limits: { words: number; chars: number } = {
     words: MAX_SHARED_WORDS_IN_LLM_PROMPTS,
     chars: MAX_SHARED_CHARS_IN_LLM_PROMPTS,
-  });
+  }
+): string[] {
+  const tiers = includeTriggers ? getDictionaryHintTiers(settings) : effectiveTiers(settings);
+  return withSharedCapped(tiers, { words: limits.words, chars: limits.chars });
 }
 
 /**

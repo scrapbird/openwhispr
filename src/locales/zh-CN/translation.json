@@ -60,6 +60,9 @@
         "description": "麦克风在音频接口上插入的输入口。如果笔记录音听不到接在第二个输入口的麦克风，请选择输入 2。",
         "input1": "输入 1",
         "input2": "输入 2"
+      },
+      "selfHosted": {
+        "description": "笔记录音会以每段 5 秒的方式将音频发送到此服务器，并使用为听写服务器设置的自定义请求头。"
       }
     }
   },
@@ -4360,7 +4363,9 @@
       "description": "转录与结构化摘要",
       "back": "返回",
       "restrictedByOrg": "会议转录已被您的组织限制。",
-      "unsupportedSelfHosted": "笔记录音暂不支持自托管端点。请打开设置，选择本地或支持流式传输的服务商。",
+      "selfHostedUrlMissing": "请先在“设置”→“笔记录音”中添加自托管服务器 URL。",
+      "selfHostedUrlInvalid": "笔记录音的自托管服务器 URL 无效。请使用 https 地址；本地网络中的服务器也可使用 http。",
+      "selfHostedChunkFailed": "你的自托管服务器未能转写此录音的部分内容。请检查服务器是否正在运行且可以访问。",
       "unsupportedProvider": "笔记录音无法使用 {{provider}} 进行实时转录。请打开设置，选择本地或支持流式传输的服务商。",
       "noProviderSelected": "尚未为笔记录音选择服务商。请打开设置，选择本地或支持流式传输的服务商。",
       "signInRequired": "笔记录音需要登录，请先登录。",

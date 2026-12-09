@@ -11,7 +11,9 @@ const { transcriptionModelsForContext } = require("../../src/models/appTranscrip
 // MeetingRecordingMount looks up. A healed legacy profile can reach any of them,
 // so an untranslated one would show a bare sentinel in the failure toast.
 const SENTINEL_KEYS = {
-  unsupportedSelfHosted: "unsupportedSelfHosted",
+  selfHostedUrlMissing: "selfHostedUrlMissing",
+  selfHostedUrlInvalid: "selfHostedUrlInvalid",
+  selfHostedChunkFailed: "selfHostedChunkFailed",
   unsupportedProvider: "unsupportedProvider",
   noProviderSelected: "noProviderSelected",
 };
@@ -94,17 +96,60 @@ test("BYOK OpenAI never downgrades to managed cloud when its key is unavailable"
   );
 });
 
-test("self-hosted mode never follows a stale Tinfoil provider", async () => {
+test("self-hosted mode runs on the local lane against its batch endpoint", async () => {
   const { resolveMeetingTranscriptionOptions } = await load();
 
-  assert.throws(
-    () =>
-      resolveMeetingTranscriptionOptions({
-        ...baseOptions,
-        transcriptionMode: "self-hosted",
-      }),
-    { message: "unsupportedSelfHosted" }
+  assert.deepEqual(
+    resolveMeetingTranscriptionOptions({
+      ...baseOptions,
+      transcriptionMode: "self-hosted",
+      remoteTranscriptionUrl: " http://192.168.1.5:8178/v1/ ",
+      remoteTranscriptionModel: " whisper-large-v3 ",
+    }),
+    {
+      provider: "local",
+      localProvider: "self-hosted",
+      localModel: "whisper-large-v3",
+      endpoint: "http://192.168.1.5:8178/v1/audio/transcriptions",
+      language: "en",
+    }
   );
+});
+
+test("self-hosted mode without a model sends none, and never follows a stale provider", async () => {
+  const { resolveMeetingTranscriptionOptions } = await load();
+
+  const options = resolveMeetingTranscriptionOptions({
+    ...baseOptions,
+    transcriptionMode: "self-hosted",
+    remoteTranscriptionUrl: "http://192.168.1.5:8178",
+    remoteTranscriptionModel: "",
+  });
+  assert.equal(options.provider, "local");
+  assert.equal(options.localModel, null);
+  assert.match(options.endpoint, /^http:\/\/192\.168\.1\.5:8178\/.*audio\/transcriptions$/);
+});
+
+test("self-hosted mode without a usable URL throws a translated sentinel", async () => {
+  const { resolveMeetingTranscriptionOptions } = await load();
+
+  for (const [remoteTranscriptionUrl, message] of [
+    [undefined, "selfHostedUrlMissing"],
+    ["   ", "selfHostedUrlMissing"],
+    ["ftp://stt.lan", "selfHostedUrlInvalid"],
+    // Plain http only reaches a server on the local network.
+    ["http://stt.example.com", "selfHostedUrlInvalid"],
+  ]) {
+    assert.throws(
+      () =>
+        resolveMeetingTranscriptionOptions({
+          ...baseOptions,
+          transcriptionMode: "self-hosted",
+          remoteTranscriptionUrl,
+        }),
+      { message }
+    );
+  }
 });
 
 test("local mode wins over stale cloud provider state", async () => {

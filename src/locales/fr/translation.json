@@ -60,6 +60,9 @@
         "description": "L’entrée de l’interface audio sur laquelle votre microphone est branché. Choisissez Entrée 2 si l’enregistrement de notes n’entend rien d’un microphone branché sur la deuxième entrée.",
         "input1": "Entrée 1",
         "input2": "Entrée 2"
+      },
+      "selfHosted": {
+        "description": "L'enregistrement de notes envoie son audio à ce serveur par tranches de 5 secondes. Il utilise les en-têtes personnalisés définis pour le serveur de dictée."
       }
     }
   },
@@ -4952,7 +4955,9 @@
       "description": "Transcriptions et résumés structurés",
       "back": "Retour",
       "restrictedByOrg": "La transcription des réunions est restreinte par votre organisation.",
-      "unsupportedSelfHosted": "L'enregistrement de notes ne peut pas encore utiliser un serveur auto-hébergé. Ouvrez les Réglages et choisissez Local ou un fournisseur en streaming.",
+      "selfHostedUrlMissing": "Ajoutez d'abord l'URL d'un serveur auto-hébergé dans Réglages → Enregistrement de notes.",
+      "selfHostedUrlInvalid": "L'URL du serveur auto-hébergé pour l'enregistrement de notes n'est pas valide. Utilisez une adresse https, ou http pour un serveur de votre réseau local.",
+      "selfHostedChunkFailed": "Votre serveur auto-hébergé n'a pas pu transcrire une partie de cet enregistrement. Vérifiez qu'il est en marche et accessible.",
       "unsupportedProvider": "L'enregistrement de notes ne peut pas utiliser {{provider}} pour la transcription en direct. Ouvrez les Réglages et choisissez Local ou un fournisseur en streaming.",
       "noProviderSelected": "Aucun fournisseur n'est sélectionné pour l'enregistrement de notes. Ouvrez les Réglages et choisissez Local ou un fournisseur en streaming.",
       "signInRequired": "L'enregistrement de notes nécessite d'être connecté. Veuillez vous connecter.",

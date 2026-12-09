@@ -19,6 +19,7 @@ import type { InferenceModeOption } from "../ui/SettingsSection";
 import { Toggle } from "../ui/toggle";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import TranscriptionModelPicker from "../TranscriptionModelPicker";
+import SelfHostedPanel from "../SelfHostedPanel";
 import type { InferenceMode } from "../../types/electron";
 import {
   getMeetingStreamingTranscriptionProviders,
@@ -120,6 +121,11 @@ export function MeetingTranscriptionPanel() {
     setMeetingCloudTranscriptionBaseUrl,
     setMeetingCloudTranscriptionMode,
     enterpriseTranscriptionSetupMode,
+    meetingRemoteTranscriptionUrl,
+    setMeetingRemoteTranscriptionUrl,
+    meetingRemoteTranscriptionModel,
+    setMeetingRemoteTranscriptionModel,
+    dictationSelfHostedHeaders,
   } = useSettingsStore(
     useShallow((s) => ({
       isSignedIn: s.isSignedIn,
@@ -137,6 +143,11 @@ export function MeetingTranscriptionPanel() {
       setMeetingCloudTranscriptionBaseUrl: s.setMeetingCloudTranscriptionBaseUrl,
       setMeetingCloudTranscriptionMode: s.setMeetingCloudTranscriptionMode,
       enterpriseTranscriptionSetupMode: s.enterpriseTranscriptionSetupMode,
+      meetingRemoteTranscriptionUrl: s.meetingRemoteTranscriptionUrl,
+      setMeetingRemoteTranscriptionUrl: s.setMeetingRemoteTranscriptionUrl,
+      meetingRemoteTranscriptionModel: s.meetingRemoteTranscriptionModel,
+      setMeetingRemoteTranscriptionModel: s.setMeetingRemoteTranscriptionModel,
+      dictationSelfHostedHeaders: s.selfHostedSttHeaders.dictation,
     }))
   );
   const managed = useManagedScopeResolution(
@@ -188,8 +199,6 @@ export function MeetingTranscriptionPanel() {
         label: t("settingsPage.transcription.modes.selfHosted"),
         description: t("settingsPage.transcription.modes.selfHostedDesc"),
         icon: <Network className="w-4 h-4" />,
-        disabled: true,
-        badge: t("common.comingSoon"),
       },
     ],
     "transcription",
@@ -201,7 +210,6 @@ export function MeetingTranscriptionPanel() {
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "self-hosted") return;
     if (mode === "openwhispr" && !isSignedIn) {
       requestSignIn();
       return;
@@ -214,6 +222,13 @@ export function MeetingTranscriptionPanel() {
       return;
     }
     if (mode === effectiveTranscriptionMode) return;
+    if (mode === "self-hosted" && !meetingRemoteTranscriptionUrl.trim()) {
+      // Start from dictation's server; the note recording can then point elsewhere.
+      const { remoteTranscriptionUrl, remoteTranscriptionModel } = useSettingsStore.getState();
+      setMeetingRemoteTranscriptionUrl(remoteTranscriptionUrl);
+      if (!meetingRemoteTranscriptionModel.trim())
+        setMeetingRemoteTranscriptionModel(remoteTranscriptionModel);
+    }
     setMeetingTranscriptionMode(mode);
     setMeetingUseLocalWhisper(mode === "local");
     setMeetingCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
@@ -308,6 +323,19 @@ export function MeetingTranscriptionPanel() {
       {managed.kind === "manual" &&
         effectiveTranscriptionMode === "local" &&
         renderTranscriptionPicker("local")}
+      {managed.kind === "manual" && effectiveTranscriptionMode === "self-hosted" && (
+        <div className="space-y-1.5">
+          <SelfHostedPanel
+            service="transcription"
+            url={meetingRemoteTranscriptionUrl}
+            onUrlChange={setMeetingRemoteTranscriptionUrl}
+            model={meetingRemoteTranscriptionModel}
+            onModelChange={setMeetingRemoteTranscriptionModel}
+            headers={dictationSelfHostedHeaders}
+          />
+          <p className="text-xs text-secondary">{t("settings.meeting.selfHosted.description")}</p>
+        </div>
+      )}
       <MeetingSpeakerDetectionRow />
       <MeetingMicChannelRow />
       <MeetingEchoCancellationRow />

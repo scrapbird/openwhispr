@@ -58,6 +58,8 @@ const meetingRoute = (mod, state) => {
     byokProviders: [],
     managedProviders: [],
     keyterms: [],
+    remoteTranscriptionUrl: resolved.remoteTranscriptionUrl,
+    remoteTranscriptionModel: resolved.remoteTranscriptionModel,
   });
 };
 
@@ -194,22 +196,74 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     assert.equal(state.noteFormattingMode, "providers");
   });
 
-  // Parity with everyone who ran 1.6.8: Note Recording rejects self-hosted with
-  // a clear error rather than silently using OpenWhispr Cloud.
+  // A custom-endpoint profile keeps Note Recording on its own server, never
+  // silently on OpenWhispr Cloud.
   await t.test(
     "a ≤1.6.7 custom-endpoint profile copies self-hosted and its remote type",
     async () => {
-      const { state } = await load({
+      const { mod, state } = await load({
         useLocalWhisper: "false",
         cloudTranscriptionMode: "byok",
         cloudTranscriptionProvider: "custom",
-        cloudTranscriptionBaseUrl: "http://stt.lan:8080/v1",
+        cloudTranscriptionBaseUrl: "http://192.168.1.5:8080/v1",
       });
       assert.equal(state.meetingTranscriptionMode, "self-hosted");
       assert.equal(state.meetingRemoteTranscriptionType, "openai-compatible");
-      assert.equal(state.meetingRemoteTranscriptionUrl, "http://stt.lan:8080/v1");
+      assert.equal(state.meetingRemoteTranscriptionUrl, "http://192.168.1.5:8080/v1");
+      const route = meetingRoute(mod, state);
+      assert.equal(route.provider, "local");
+      assert.equal(route.localProvider, "self-hosted");
+      assert.equal(route.endpoint, "http://192.168.1.5:8080/v1/audio/transcriptions");
     }
   );
+
+  await t.test("a self-hosted note model follows dictation's only with its server", async () => {
+    const seed = {
+      _providerSettingsMigrated: "1",
+      meetingFollowsTranscription: "false",
+      meetingFollowsReasoning: "false",
+      transcriptionMode: "self-hosted",
+      remoteTranscriptionUrl: "http://192.168.1.5:8178/v1",
+      remoteTranscriptionModel: "whisper-large-v3",
+      meetingTranscriptionMode: "self-hosted",
+    };
+
+    let { mod, state } = await load(seed);
+    let resolved = mod.selectResolvedMeetingTranscription(state);
+    assert.equal(resolved.remoteTranscriptionUrl, "http://192.168.1.5:8178/v1");
+    assert.equal(resolved.remoteTranscriptionModel, "whisper-large-v3");
+    assert.equal(meetingRoute(mod, state).localModel, "whisper-large-v3");
+
+    ({ mod, state } = await load({
+      ...seed,
+      meetingRemoteTranscriptionUrl: "http://192.168.1.9:9000/v1",
+    }));
+    resolved = mod.selectResolvedMeetingTranscription(state);
+    assert.equal(resolved.remoteTranscriptionUrl, "http://192.168.1.9:9000/v1");
+    assert.equal(resolved.remoteTranscriptionModel, "", "a server of its own never borrows");
+
+    ({ mod, state } = await load({
+      ...seed,
+      meetingRemoteTranscriptionUrl: "http://192.168.1.9:9000/v1",
+      meetingRemoteTranscriptionModel: "parakeet",
+    }));
+    assert.equal(
+      mod.selectResolvedMeetingTranscription(state).remoteTranscriptionModel,
+      "parakeet"
+    );
+    state.setMeetingRemoteTranscriptionModel("canary");
+    assert.equal(mod.useSettingsStore.getState().meetingRemoteTranscriptionModel, "canary");
+  });
+
+  await t.test("a fresh follow-flag migration copies dictation's self-hosted model", async () => {
+    const { state } = await load({
+      _providerSettingsMigrated: "1",
+      transcriptionMode: "self-hosted",
+      remoteTranscriptionUrl: "http://192.168.1.5:8178/v1",
+      remoteTranscriptionModel: "whisper-large-v3",
+    });
+    assert.equal(state.meetingRemoteTranscriptionModel, "whisper-large-v3");
+  });
 
   await t.test("a ≤1.6.7 OpenWhispr Cloud profile stays on OpenWhispr Cloud", async () => {
     const { state } = await load({

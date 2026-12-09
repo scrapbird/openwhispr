@@ -394,6 +394,19 @@ function buildBatchEndpoint(rawUrl: string, base: string, model: string | null):
   return buildAzureTranscriptionUrl(rawUrl, model || "") || fallback;
 }
 
+// The batch endpoint of a self-hosted server URL, or null when the URL is
+// missing, invalid or not a secure HTTP endpoint. Dictation's route and Note
+// Recording's self-hosted chunks build their endpoint the same way.
+export function buildSelfHostedTranscriptionEndpoint(
+  rawUrl: string | null | undefined,
+  model: string | null | undefined
+): string | null {
+  const raw = (rawUrl || "").trim();
+  const base = normalizeBaseUrl(raw);
+  if (!base || !isSecureHttpEndpoint(base)) return null;
+  return buildBatchEndpoint(raw, base, model || null);
+}
+
 function customEndpointError(managed: boolean): TranscriptionRoute {
   if (managed) {
     return error(
@@ -479,16 +492,18 @@ export function resolveTranscriptionRoute({
   // instead of breaking that population, and everything else fails closed.
   if (s.transcriptionMode === "self-hosted") {
     if (isSelfHostedTranscription(s)) {
-      const rawUrl = (s.remoteTranscriptionUrl || "").trim();
-      const base = normalizeBaseUrl(rawUrl);
-      if (!base || !isSecureHttpEndpoint(base)) {
+      const selfHostedModel = resolveSelfHostedTranscriptionModel(s);
+      const endpoint = buildSelfHostedTranscriptionEndpoint(
+        s.remoteTranscriptionUrl,
+        selfHostedModel
+      );
+      if (!endpoint) {
         return error("Self-hosted transcription URL is invalid or unsupported");
       }
-      const selfHostedModel = resolveSelfHostedTranscriptionModel(s);
       return {
         transport: "http-batch",
         provider: "self-hosted",
-        endpoint: buildBatchEndpoint(rawUrl, base, selfHostedModel),
+        endpoint,
         model: selfHostedModel,
         auth: isOrukeetEndpoint(s)
           ? { scheme: "bearer", keyRef: "custom" }

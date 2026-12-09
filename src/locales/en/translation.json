@@ -60,6 +60,9 @@
         "description": "The input your microphone is plugged into on an audio interface. Pick Input 2 if Note Recording hears nothing from a mic on the interface's second input.",
         "input1": "Input 1",
         "input2": "Input 2"
+      },
+      "selfHosted": {
+        "description": "Note Recording sends its audio to this server in 5-second pieces. It uses the custom headers set for the dictation server."
       }
     }
   },
@@ -4944,7 +4947,9 @@
       "description": "Transcriptions & structured summaries",
       "back": "Back",
       "restrictedByOrg": "Meeting transcription is restricted by your organization.",
-      "unsupportedSelfHosted": "Note Recording can't use a self-hosted endpoint yet. Open Settings and choose Local or a streaming provider.",
+      "selfHostedUrlMissing": "Add a self-hosted server URL under Settings → Note Recording first.",
+      "selfHostedUrlInvalid": "The self-hosted server URL for Note Recording isn't valid. Use an https address, or http for a server on your local network.",
+      "selfHostedChunkFailed": "Your self-hosted server couldn't transcribe part of this recording. Check that it's running and reachable.",
       "unsupportedProvider": "Note Recording can't use {{provider}} for live transcription. Open Settings and choose Local or a streaming provider.",
       "noProviderSelected": "No provider is selected for Note Recording. Open Settings and choose Local or a streaming provider.",
       "signInRequired": "Note Recording requires you to be signed in. Please sign in.",

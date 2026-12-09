@@ -60,6 +60,9 @@
         "description": "Der Eingang des Audio-Interfaces, an dem Ihr Mikrofon angeschlossen ist. Wählen Sie Eingang 2, wenn die Notizaufnahme von einem Mikrofon am zweiten Eingang nichts hört.",
         "input1": "Eingang 1",
         "input2": "Eingang 2"
+      },
+      "selfHosted": {
+        "description": "Die Notizaufnahme sendet ihr Audio in 5-Sekunden-Abschnitten an diesen Server. Sie verwendet die benutzerdefinierten Header des Diktierservers."
       }
     }
   },
@@ -4944,7 +4947,9 @@
       "description": "Transkriptionen und strukturierte Zusammenfassungen",
       "back": "Zurück",
       "restrictedByOrg": "Die Transkription von Besprechungen ist durch Ihre Organisation eingeschränkt.",
-      "unsupportedSelfHosted": "Die Notizaufnahme kann noch keinen selbst gehosteten Endpunkt verwenden. Öffne die Einstellungen und wähle Lokal oder einen Streaming-Anbieter.",
+      "selfHostedUrlMissing": "Füge zuerst unter Einstellungen → Notizaufnahme die URL eines selbst gehosteten Servers hinzu.",
+      "selfHostedUrlInvalid": "Die URL des selbst gehosteten Servers für die Notizaufnahme ist ungültig. Verwende eine https-Adresse oder http für einen Server in deinem lokalen Netzwerk.",
+      "selfHostedChunkFailed": "Dein selbst gehosteter Server konnte einen Teil dieser Aufnahme nicht transkribieren. Prüfe, ob er läuft und erreichbar ist.",
       "unsupportedProvider": "Die Notizaufnahme kann {{provider}} nicht für die Live-Transkription verwenden. Öffne die Einstellungen und wähle Lokal oder einen Streaming-Anbieter.",
       "noProviderSelected": "Für die Notizaufnahme ist kein Anbieter ausgewählt. Öffne die Einstellungen und wähle Lokal oder einen Streaming-Anbieter.",
       "signInRequired": "Für die Notizaufnahme musst du angemeldet sein. Bitte melde dich an.",

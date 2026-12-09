@@ -60,6 +60,9 @@
         "description": "L’ingresso dell’interfaccia audio a cui è collegato il microfono. Scegli Ingresso 2 se Registrazione note non sente nulla da un microfono sul secondo ingresso.",
         "input1": "Ingresso 1",
         "input2": "Ingresso 2"
+      },
+      "selfHosted": {
+        "description": "La registrazione delle note invia l'audio a questo server in parti da 5 secondi. Usa le intestazioni personalizzate del server di dettatura."
       }
     }
   },
@@ -4362,7 +4365,9 @@
       "description": "Trascrizioni e riassunti strutturati",
       "back": "Indietro",
       "restrictedByOrg": "La trascrizione delle riunioni è limitata dalla tua organizzazione.",
-      "unsupportedSelfHosted": "La registrazione delle note non può ancora usare un endpoint self-hosted. Apri le Impostazioni e scegli Locale o un provider in streaming.",
+      "selfHostedUrlMissing": "Aggiungi prima l'URL di un server self-hosted in Impostazioni → Registrazione note.",
+      "selfHostedUrlInvalid": "L'URL del server self-hosted per la registrazione delle note non è valido. Usa un indirizzo https, oppure http per un server sulla tua rete locale.",
+      "selfHostedChunkFailed": "Il tuo server self-hosted non è riuscito a trascrivere parte di questa registrazione. Verifica che sia attivo e raggiungibile.",
       "unsupportedProvider": "La registrazione delle note non può usare {{provider}} per la trascrizione dal vivo. Apri le Impostazioni e scegli Locale o un provider in streaming.",
       "noProviderSelected": "Nessun provider selezionato per la registrazione delle note. Apri le Impostazioni e scegli Locale o un provider in streaming.",
       "signInRequired": "La registrazione delle note richiede l'accesso. Accedi, per favore.",

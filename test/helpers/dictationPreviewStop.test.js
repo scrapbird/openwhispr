@@ -455,3 +455,138 @@ test("local Whisper live preview sends tiered dictionary prompt and discards ech
   assert.equal(whisperCalls.length, 3);
   assert.deepEqual(s.calls.appended, ["Real live words."]);
 });
+
+// Self-hosted dictation previews in main too: each 1.5 s chunk goes to the
+// user's server through net.fetch, with dictation's headers and prompt.
+function selfHostedScenario(t, respond) {
+  const posts = [];
+  t.mock.method(electronStub.net, "fetch", async (url, init) => {
+    const form = await new Response(init.body).formData();
+    const post = { url, init, form, signal: init.signal };
+    posts.push(post);
+    return respond(post, posts.length);
+  });
+  const s = scenario(t);
+  s.target.environmentManager = new Proxy(
+    {
+      getSelfHostedSttHeaders: () =>
+        JSON.stringify({ dictation: [{ name: "X-Api-Key", value: "dictation-secret" }] }),
+      getCustomTranscriptionKey: () => "custom-key",
+    },
+    { get: (value, property) => (property in value ? value[property] : anything()) }
+  );
+  const startSelfHosted = (overrides = {}) =>
+    s.invoke("start-dictation-preview", {
+      provider: "self-hosted",
+      model: "whisper-large-v3",
+      endpoint: "http://192.168.1.5:8178/v1/audio/transcriptions",
+      language: "en",
+      prompt: "SpaceTerm, OpenWhispr, Parakeet",
+      display: true,
+      ...overrides,
+    });
+  return { ...s, posts, startSelfHosted };
+}
+
+const jsonResponse = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+
+test("a self-hosted preview posts each chunk to the dictation server", async (t) => {
+  const s = selfHostedScenario(t, () => jsonResponse({ text: "hello from my server" }));
+  assert.deepEqual(await s.startSelfHosted(), { success: true });
+  s.audio();
+  await s.tick();
+
+  assert.equal(s.posts.length, 1);
+  const [post] = s.posts;
+  assert.equal(post.url, "http://192.168.1.5:8178/v1/audio/transcriptions");
+  assert.equal(post.init.method, "POST");
+  assert.equal(post.init.headers["x-api-key"], "dictation-secret");
+  assert.equal(
+    post.init.headers.authorization,
+    undefined,
+    "no custom key unless the route takes it"
+  );
+  assert.equal(post.init.redirect, "error", "custom headers never follow a redirect");
+  assert.equal(post.form.get("model"), "whisper-large-v3");
+  assert.equal(post.form.get("language"), "en");
+  assert.equal(post.form.get("prompt"), "SpaceTerm, OpenWhispr, Parakeet");
+  assert.equal(post.form.get("file").name, "audio.wav");
+  assert.deepEqual(s.calls.appended, ["hello from my server"]);
+  assert.equal(s.calls.decode.length, 0, "no local engine runs");
+});
+
+test("a self-hosted preview sends the custom key only for a route that takes it", async (t) => {
+  const s = selfHostedScenario(t, () => jsonResponse({ text: "ok" }));
+  await s.startSelfHosted({ model: "orukeet-v0.1.0", keyRef: "custom", prompt: null });
+  s.audio();
+  await s.tick();
+  assert.equal(s.posts[0].init.headers.authorization, "Bearer custom-key");
+  assert.equal(s.posts[0].form.get("language"), null);
+});
+
+test("a self-hosted preview drops a chunk that recites the prompt", async (t) => {
+  const s = selfHostedScenario(t, () => jsonResponse({ text: "SpaceTerm, OpenWhispr, Parakeet" }));
+  await s.startSelfHosted();
+  s.audio();
+  await s.tick();
+  assert.equal(s.posts.length, 1);
+  assert.deepEqual(s.calls.appended, []);
+});
+
+test("a self-hosted preview without a server never starts", async (t) => {
+  const s = selfHostedScenario(t, () => jsonResponse({ text: "unreachable" }));
+  const result = await s.startSelfHosted({ endpoint: "" });
+  assert.equal(result.success, false);
+  s.audio();
+  await s.tick();
+  assert.equal(s.posts.length, 0);
+});
+
+test("stopping a self-hosted preview aborts its request and discards a late answer", async (t) => {
+  const answer = deferred();
+  const s = selfHostedScenario(t, (post) => {
+    post.signal.addEventListener("abort", () => answer.resolve(null), { once: true });
+    return answer.promise.then((value) => {
+      if (!value) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+      return value;
+    });
+  });
+  await s.startSelfHosted();
+  s.audio();
+  const ticking = s.tick();
+  for (let i = 0; i < 50 && !s.posts.length; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(s.posts.length, 1);
+  await s.invoke("stop-dictation-preview", { flushed: true });
+  assert.equal(s.posts[0].signal.aborted, true);
+  await ticking;
+  assert.deepEqual(s.calls.appended, []);
+});
+
+test("a policy that drops self-hosted transcription ends a self-hosted preview", async (t) => {
+  const s = selfHostedScenario(t, () => jsonResponse({ text: "after revocation" }));
+  await s.startSelfHosted();
+  // setPolicy("local revoked") leaves only providers mode.
+  s.setPolicy("local revoked");
+  assert.equal(s.calls.hidden, 1);
+  s.audio();
+  await s.tick();
+  assert.equal(s.posts.length, 0);
+  assert.equal((await s.startSelfHosted()).code, "DEVICE_POLICY_BLOCKED");
+});
+
+test("a policy allowing self-hosted transcription keeps a self-hosted preview", async (t) => {
+  const s = selfHostedScenario(t, () => jsonResponse({ text: "still here" }));
+  const policy = defaultDevicePolicy();
+  policy.transcription.allowedModes = ["self-hosted"];
+  s.target.managedDevicePolicy.getSnapshot = () => ({ status: "valid", managed: true, policy });
+  s.target.effectivePolicyManager.getCurrent();
+  assert.deepEqual(await s.startSelfHosted(), { success: true });
+  s.audio();
+  await s.tick();
+  assert.deepEqual(s.calls.appended, ["still here"]);
+  // The same policy refuses a local preview.
+  assert.equal((await s.start()).code, "DEVICE_POLICY_BLOCKED");
+});

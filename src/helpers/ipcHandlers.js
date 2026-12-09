@@ -1,4 +1,5 @@
 const { parseSelfHostedSttHeaders, selfHostedSttRequest } = require("./selfHostedSttHeaders.js");
+const { transcribeSelfHostedChunk } = require("./selfHostedChunkTranscription.js");
 const {
   registryData: modelRegistryData,
   getRunnableSpeechModel,
@@ -966,7 +967,8 @@ function cancelWindowRequests(registry) {
 function abortDisallowedRequests(handlers, snapshot, remoteStopped = false) {
   const allowed = (channel, args, accountId = snapshot.accountId) =>
     runningOperationAllowed(snapshot, accountId, app.getVersion(), channel, args);
-  if (!allowed("start-dictation-preview")) handlers._stopLocalDictationPreview?.();
+  if (!allowed("start-dictation-preview", handlers._dictationPreviewPolicyArgs?.() ?? []))
+    handlers._stopLocalDictationPreview?.();
   for (const [controller, operation] of handlers._productRequests ?? []) {
     if (
       (remoteStopped && operation.remote) ||
@@ -2393,7 +2395,8 @@ class IPCHandlers {
     if (
       this._meetingMicStreaming ||
       this._meetingSystemStreaming ||
-      this._isRemoteMeetingStartInProgress?.()
+      this._isRemoteMeetingStartInProgress?.() ||
+      this._isSelfHostedMeetingActive?.()
     )
       this._stopMeetingForPolicy?.("policyRestricted");
     for (const key of [
@@ -6220,7 +6223,7 @@ class IPCHandlers {
     });
 
     const isMeetingSpeechModelInUse = (family, model) => {
-      if (!meetingLocalMode) return false;
+      if (!meetingLocalMode || meetingLocalProvider === "self-hosted") return false;
       const activeFamily = isSherpaLocalProvider(meetingLocalProvider) ? "parakeet" : "whisper";
       if (family && family !== activeFamily) return false;
       if (model == null || model === meetingLocalModel) return true;
@@ -7599,7 +7602,9 @@ class IPCHandlers {
     };
     const retainedSpeechModels = (inUse) => {
       const selected = Array.isArray(inUse) ? inUse : [];
-      return meetingLocalMode ? [...selected, meetingLocalModel] : selected;
+      return meetingLocalMode && meetingLocalProvider !== "self-hosted"
+        ? [...selected, meetingLocalModel]
+        : selected;
     };
     ipcMain.handle("list-retired-local-models", (_event, inUse) =>
       require("./retiredLocalModels").listRetiredLocalModels(
@@ -11505,6 +11510,7 @@ class IPCHandlers {
     const DUPLICATE_TRANSCRIPT_MERGE_LIMIT = 3;
     const STREAMING_RISKY_MIC_SEGMENT_HOLDBACK_MS = 3000;
     const LOCAL_MEETING_CHUNK_INTERVAL_MS = 5000;
+    const SELF_HOSTED_MEETING_CHUNK_TIMEOUT_MS = 30_000;
     // Must outlast one local transcription cycle so a straddling remote
     // utterance's next-cycle system transcript can confirm buffered echo.
     const LOCAL_RISKY_MIC_SEGMENT_HOLDBACK_MS = LOCAL_MEETING_CHUNK_INTERVAL_MS + 1000;
@@ -12408,13 +12414,24 @@ class IPCHandlers {
       }
     };
 
+    // Note Recording on a self-hosted server runs on the local lane (main buffers
+    // and posts chunks) but its audio leaves the device and no local model runs.
+    const isSelfHostedMeeting = (options) =>
+      options?.provider === "local" && options.localProvider === "self-hosted";
+    const isOnDeviceMeeting = (options) =>
+      options?.provider === "local" && !isSelfHostedMeeting(options);
+
     const resolveEnterpriseMeetingOptions = async (event, options) => {
-      if (options.provider === "local" && options.localModel == null) {
+      if (
+        options.provider === "local" &&
+        !isSelfHostedMeeting(options) &&
+        options.localModel == null
+      ) {
         options = { ...options, localModel: resolveMeetingLocalModel(options) };
       }
       const policy = this.effectivePolicyManager.getCurrent();
       const state = productPolicyState(policy, app.getVersion());
-      if (state.status === "error" || (policy.localOnly && options.provider !== "local")) {
+      if (state.status === "error" || (policy.localOnly && !isOnDeviceMeeting(options))) {
         throw Object.assign(new Error(policyBlockedMessage(policy)), {
           code: "DEVICE_POLICY_BLOCKED",
         });
@@ -12577,7 +12594,7 @@ class IPCHandlers {
     const assertMeetingProductAllowed = (options) => {
       const effective = this.effectivePolicyManager.getCurrent();
       if (
-        (options?.provider !== "local" && effective.localOnly) ||
+        (!isOnDeviceMeeting(options) && effective.localOnly) ||
         !productOperationAllowed(effective, app.getVersion(), "meeting-transcription", [options])
       )
         throw Object.assign(new Error(policyBlockedMessage(effective)), {
@@ -12883,6 +12900,10 @@ class IPCHandlers {
     let meetingLocalProvider = null;
     let meetingLocalModel = null;
     let meetingLocalLanguage = null;
+    // Note Recording on a self-hosted server: its batch endpoint, and whether
+    // this session already told the note about a failing server.
+    let meetingLocalEndpoint = null;
+    let meetingSelfHostedErrorReported = false;
     // The pass that is transcribing buffered audio, if any. Stop and rollback
     // await it: a pass that finished after the reset would push its finals into
     // the next session and send them to no window.
@@ -13353,7 +13374,41 @@ class IPCHandlers {
 
       const wav = pcm16ToWav(pcm16k);
 
+      const selfHosted = meetingLocalProvider === "self-hosted";
+      const transcribeSelfHosted = async () => {
+        const options = meetingConnectionOptions;
+        assertMeetingProductAllowed(options);
+        const failed = (message) =>
+          Object.assign(new Error(message), {
+            code: "SELF_HOSTED_CHUNK_FAILED",
+            selfHostedFailure: true,
+          });
+        let request;
+        try {
+          // Note Recording shares dictation's server headers.
+          request = selfHostedRequest("dictation", { auth: { keyRef: null } });
+        } catch (error) {
+          // A header no server takes fails every chunk alike.
+          throw failed(error.message);
+        }
+        const result = await transcribeSelfHostedChunk(wav, {
+          endpoint: meetingLocalEndpoint,
+          model: meetingLocalModel,
+          language: meetingLocalLanguage,
+          request,
+          // A server that stops answering must not hold up the stop's final pass.
+          signal: AbortSignal.timeout(SELF_HOSTED_MEETING_CHUNK_TIMEOUT_MS),
+          fetchImpl: proxyFetch,
+        });
+        assertMeetingProductAllowed(options);
+        if (result.success) return result;
+        if (result.code === "DEVICE_POLICY_BLOCKED")
+          throw Object.assign(new Error(result.error), { code: result.code });
+        throw failed(result.error);
+      };
+
       const transcribeChunk = () => {
+        if (selfHosted) return transcribeSelfHosted();
         if (isSherpaLocalProvider(meetingLocalProvider)) {
           return this.parakeetManager.transcribeLocalParakeet(wav, {
             model: meetingLocalModel,
@@ -13375,7 +13430,7 @@ class IPCHandlers {
       try {
         // Chunks belong to the meeting's lease, so a token rotation can't refuse
         // one and end the meeting while its verdict is still being re-resolved.
-        const result = await (this._activeLocalMeetingLease
+        const result = await (this._activeLocalMeetingLease && !selfHosted
           ? this._localModelPolicy.runWithLease(this._activeLocalMeetingLease, transcribeChunk)
           : transcribeChunk());
         // A decode that outlives a revocation must not deliver its text, as
@@ -13509,10 +13564,23 @@ class IPCHandlers {
         });
         // The revocation that cut it off has already stopped the meeting, with its reason.
         if (lease?.signal.aborted || this._meetingAdmission?.activeRefusal()) return;
+        if (error.code === "DEVICE_POLICY_BLOCKED") {
+          this._stopMeetingForPolicy?.("policyRestricted");
+          return;
+        }
+        // A failing server fails every chunk; the note hears about it once.
+        if (error.selfHostedFailure) {
+          if (meetingSelfHostedErrorReported) return;
+          meetingSelfHostedErrorReported = true;
+        }
         if (meetingLocalWin && !meetingLocalWin.isDestroyed()) {
           meetingLocalWin.webContents.send(
             "meeting-transcription-error",
-            isLocalModelPolicyRefusal(error) ? error.code : error.message
+            isLocalModelPolicyRefusal(error)
+              ? error.code
+              : error.selfHostedFailure
+                ? "selfHostedChunkFailed"
+                : error.message
           );
         }
         if (isLocalModelPolicyRefusal(error)) this._stopMeetingForPolicy?.(error.code);
@@ -13595,6 +13663,8 @@ class IPCHandlers {
       meetingLocalProvider = null;
       meetingLocalModel = null;
       meetingLocalLanguage = null;
+      meetingLocalEndpoint = null;
+      meetingSelfHostedErrorReported = false;
       meetingPendingMicChunks = [];
       meetingSystemChunkReceivedAt = null;
       resetPendingMicFinals();
@@ -13610,6 +13680,12 @@ class IPCHandlers {
     let dictationPreviewProvider = null;
     let dictationPreviewModel = null;
     let dictationPreviewLanguage = null;
+    // Self-hosted previews post each chunk to the dictation server.
+    let dictationPreviewEndpoint = null;
+    let dictationPreviewPrompt = null;
+    // The route's key slot: Orukeet's server takes the custom key, others none.
+    let dictationPreviewKeyRef = null;
+    let dictationPreviewAbort = null;
     let dictationPreviewSessionActive = false;
     let dictationPreviewChunkCount = 0;
     // Online-runtime models stream here instead of the 1.5s chunked path.
@@ -13653,8 +13729,17 @@ class IPCHandlers {
       dictationPreviewProvider = null;
       dictationPreviewModel = null;
       dictationPreviewLanguage = null;
+      dictationPreviewEndpoint = null;
+      dictationPreviewPrompt = null;
+      dictationPreviewKeyRef = null;
+      dictationPreviewAbort?.abort();
+      dictationPreviewAbort = null;
       dictationPreviewDisplay = true;
     };
+
+    // What the running preview is, for the policy checks that may end it.
+    this._dictationPreviewPolicyArgs = () =>
+      dictationPreviewMode ? [{ provider: dictationPreviewProvider }] : [];
 
     this._stopLocalDictationPreview = () => {
       if (!dictationPreviewMode) return;
@@ -13707,7 +13792,32 @@ class IPCHandlers {
         const wav = pcm16ToWav(pcm);
 
         let result;
-        if (isSherpaLocalProvider(provider)) {
+        if (provider === "self-hosted") {
+          // The user's own server: no local model, so no local-model lease.
+          const controller = new AbortController();
+          dictationPreviewAbort = controller;
+          try {
+            result = await transcribeSelfHostedChunk(wav, {
+              endpoint: dictationPreviewEndpoint,
+              model,
+              language,
+              prompt: dictationPreviewPrompt,
+              request: selfHostedRequest("dictation", {
+                auth: { keyRef: dictationPreviewKeyRef },
+              }),
+              signal: controller.signal,
+              fetchImpl: proxyFetch,
+            });
+          } finally {
+            if (dictationPreviewAbort === controller) dictationPreviewAbort = null;
+          }
+          if (gen === dictationPreviewGen && result?.code === "DEVICE_POLICY_BLOCKED") {
+            stopDictationPreviewForPolicy(
+              Object.assign(new Error(result.error), { code: result.code })
+            );
+            return;
+          }
+        } else if (isSherpaLocalProvider(provider)) {
           result = await this.parakeetManager.transcribeLocalParakeet(wav, {
             model,
             language,
@@ -14227,6 +14337,16 @@ class IPCHandlers {
         return { success: false, error: `Unsupported provider: ${options.provider}` };
       }
 
+      if (isSelfHostedMeeting(options)) {
+        // Nothing to warm: each chunk is its own request.
+        try {
+          assertMeetingProductAllowed(options);
+        } catch (error) {
+          return toPolicyFailure(error);
+        }
+        return { success: true };
+      }
+
       if (options.provider === "local") {
         const lease = await acquireLocalMeetingLease(options);
         if (lease) this._localModelPolicy.release(lease);
@@ -14334,7 +14454,19 @@ class IPCHandlers {
       }
 
       meetingTranscriptionStartInProgress = true;
-      if (options.provider === "local") {
+      if (isSelfHostedMeeting(options)) {
+        // No local model runs, so there is no lease; the product policy decides.
+        try {
+          if (typeof options.endpoint !== "string" || !options.endpoint)
+            throw Object.assign(new Error("selfHostedUrlMissing"), {
+              code: "SELF_HOSTED_URL_MISSING",
+            });
+          assertMeetingProductAllowed(options);
+        } catch (error) {
+          meetingTranscriptionStartInProgress = false;
+          return toPolicyFailure(error);
+        }
+      } else if (options.provider === "local") {
         try {
           this._activeLocalMeetingLease = await acquireLocalMeetingLease(options);
         } catch (error) {
@@ -14455,6 +14587,8 @@ class IPCHandlers {
           meetingLocalProvider = options.localProvider || "whisper";
           meetingLocalModel = options.localModel || null;
           meetingLocalLanguage = options.language || null;
+          meetingLocalEndpoint = isSelfHostedMeeting(options) ? options.endpoint : null;
+          meetingSelfHostedErrorReported = false;
           meetingLocalWin = BrowserWindow.fromWebContents(event.sender);
           meetingLocalBuffers = { mic: [], system: [] };
           meetingLocalTranscript = "";
@@ -15129,6 +15263,9 @@ class IPCHandlers {
     // A start still connecting holds no published streams yet, but the remote
     // retirement must end it as it would a live recording.
     this._isRemoteMeetingStartInProgress = () => meetingRemoteConnectInProgress;
+    // A self-hosted note recording sends its audio off the device too.
+    this._isSelfHostedMeetingActive = () =>
+      meetingLocalMode && meetingLocalProvider === "self-hosted";
 
     ipcMain.handle("is-meeting-recording-disabled", () =>
       this.managedMeetingPolicy.isMeetingRecordingDisabled()
@@ -15506,14 +15643,22 @@ class IPCHandlers {
 
     handleProduct(
       "start-dictation-preview",
-      async (_event, { provider, model, language, display = true }) => {
+      async (_event, { provider, model, language, endpoint, prompt, keyRef, display = true }) => {
         resetDictationPreviewState();
         const gen = dictationPreviewGen;
+        if (provider === "self-hosted" && (typeof endpoint !== "string" || !endpoint)) {
+          return { success: false, error: "Self-hosted transcription URL is not configured" };
+        }
         dictationPreviewMode = true;
         dictationPreviewSessionActive = true;
         dictationPreviewProvider = provider;
         dictationPreviewModel = model;
         dictationPreviewLanguage = language || null;
+        dictationPreviewEndpoint = provider === "self-hosted" ? endpoint : null;
+        dictationPreviewPrompt =
+          provider === "self-hosted" && typeof prompt === "string" && prompt ? prompt : null;
+        dictationPreviewKeyRef =
+          provider === "self-hosted" && keyRef === "custom" ? "custom" : null;
         dictationPreviewDisplay = display;
         dictationPreviewChunkCount = 0;
         if (display) this.windowManager.showTranscriptionPreview("");

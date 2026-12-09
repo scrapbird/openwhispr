@@ -61,7 +61,10 @@ const MEETING_ERROR_KEYS: Record<string, string> = {
   accountChanged: "notes.meeting.stoppedAccountChanged",
   // An enterprise recording ended because the active workspace changed.
   workspaceChanged: "notes.meeting.stoppedWorkspaceChanged",
-  unsupportedSelfHosted: "notes.meeting.unsupportedSelfHosted",
+  selfHostedUrlMissing: "notes.meeting.selfHostedUrlMissing",
+  selfHostedUrlInvalid: "notes.meeting.selfHostedUrlInvalid",
+  // A self-hosted server failed a chunk; said once per recording.
+  selfHostedChunkFailed: "notes.meeting.selfHostedChunkFailed",
   unsupportedProvider: "notes.meeting.unsupportedProvider",
   noProviderSelected: "notes.meeting.noProviderSelected",
   // The connection retries ran out while the note wasn't open to say so in place.
