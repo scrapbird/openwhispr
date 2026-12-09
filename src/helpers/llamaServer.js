@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const debugLogger = require("./debugLogger");
+const { lowerWindowsInferencePriority } = require("./windowsInferencePriority");
 const { killProcess } = require("../utils/process");
 const { findAvailablePort } = require("../utils/serverUtils");
 const { app } = require("electron");
@@ -799,6 +800,7 @@ class LlamaServerManager {
         error.isLaunchError = true;
         throw error;
       }
+      lowerWindowsInferencePriority(child.pid);
       this.process = child;
       sidecarPidFile.write("llama", child.pid);
 

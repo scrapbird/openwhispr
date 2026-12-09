@@ -159,6 +159,7 @@ export interface DictationRealtimeSessionOptions {
   sampleRate?: number;
   sarvamMode?: SarvamMode;
   sarvamCaptureId?: string;
+  liveCaptureId?: string;
   keyterms?: string[];
   environment?: string;
   tenant?: string;
@@ -1006,6 +1007,10 @@ export interface Workspace {
   is_account_default: boolean;
   // Absent on API responses that predate workspace icons.
   icon_url?: string | null;
+  // Email domains opted in to discover this workspace. Absent on older APIs (reads as []).
+  discoverable_domains?: string[];
+  // Enterprise "Require SSO", set in the admin console. Absent on older APIs.
+  require_sso?: boolean;
 }
 
 export interface OwnedMemberContent {
@@ -1153,6 +1158,8 @@ export interface JoinableWorkspace {
   workspace_id: string;
   workspace_name: string;
   workspace_slug: string;
+  icon_url?: string | null;
+  matched_domain?: string | null;
   role: WorkspaceRole;
   member_count: number;
   members: JoinableMember[];
@@ -1446,13 +1453,15 @@ export interface ScreenContextImage {
   activeWindow?: ScreenContextActiveWindow;
 }
 
+export type ReleaseNotes = string | Array<{ version: string; note: string | null }> | null;
+
 export interface UpdateCheckResult {
   code?: string;
   updateAvailable: boolean;
   version?: string;
   releaseDate?: string;
   files?: any[];
-  releaseNotes?: string;
+  releaseNotes?: ReleaseNotes;
   message?: string;
 }
 
@@ -1473,7 +1482,7 @@ export interface UpdateStatusResult {
 export interface UpdateInfoResult {
   version?: string;
   releaseDate?: string;
-  releaseNotes?: string | null;
+  releaseNotes?: ReleaseNotes;
   files?: any[];
 }
 
@@ -1511,6 +1520,7 @@ export interface LocalModelDownloadStatus {
 
 export interface ParakeetCheckResult {
   runtimes?: { offline: boolean; online: boolean };
+  cohereOnnxSupported?: boolean;
   installed: boolean;
   working: boolean;
   supported?: boolean;
@@ -4460,7 +4470,13 @@ declare global {
           text?: string;
         } & Partial<DictationLanguageMetadata & IpcErrorFields>
       >;
-      dictationRealtimeStop?: (captureId?: string) => Promise<{ success: boolean; text: string }>;
+      dictationRealtimeStop?: (captureId?: string) => Promise<{
+        success: boolean;
+        text: string;
+        model?: string;
+        finalStatus?: "completed" | "failed" | "aborted";
+      }>;
+      dictationRealtimeAbort?: (captureId: string) => Promise<{ success: boolean }>;
       onDictationRealtimePartial?: (callback: (text: string) => void) => () => void;
       onDictationRealtimeFinal?: (callback: (text: string) => void) => () => void;
       onDictationRealtimeLanguage?: (
