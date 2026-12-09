@@ -12903,6 +12903,7 @@ class IPCHandlers {
     // Note Recording on a self-hosted server: its batch endpoint, and whether
     // this session already told the note about a failing server.
     let meetingLocalEndpoint = null;
+    let meetingLocalPrompt = null;
     let meetingSelfHostedErrorReported = false;
     // The pass that is transcribing buffered audio, if any. Stop and rollback
     // await it: a pass that finished after the reset would push its finals into
@@ -13395,6 +13396,7 @@ class IPCHandlers {
           endpoint: meetingLocalEndpoint,
           model: meetingLocalModel,
           language: meetingLocalLanguage,
+          prompt: meetingLocalPrompt,
           request,
           // A server that stops answering must not hold up the stop's final pass.
           signal: AbortSignal.timeout(SELF_HOSTED_MEETING_CHUNK_TIMEOUT_MS),
@@ -13664,6 +13666,7 @@ class IPCHandlers {
       meetingLocalModel = null;
       meetingLocalLanguage = null;
       meetingLocalEndpoint = null;
+      meetingLocalPrompt = null;
       meetingSelfHostedErrorReported = false;
       meetingPendingMicChunks = [];
       meetingSystemChunkReceivedAt = null;
@@ -14588,6 +14591,10 @@ class IPCHandlers {
           meetingLocalModel = options.localModel || null;
           meetingLocalLanguage = options.language || null;
           meetingLocalEndpoint = isSelfHostedMeeting(options) ? options.endpoint : null;
+          meetingLocalPrompt =
+            isSelfHostedMeeting(options) && typeof options.prompt === "string" && options.prompt
+              ? options.prompt
+              : null;
           meetingSelfHostedErrorReported = false;
           meetingLocalWin = BrowserWindow.fromWebContents(event.sender);
           meetingLocalBuffers = { mic: [], system: [] };

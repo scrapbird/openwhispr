@@ -19,6 +19,7 @@ import { resolvePreferredMicrophone } from "../helpers/microphoneSelection";
 import { ActiveMicRecoveryController } from "../helpers/activeMicRecovery";
 import { getBaseLanguageCode, getProviderLanguageHint } from "../utils/languageSupport";
 import { getEffectiveDictionaryWords, getKeytermDictionaryWords } from "../utils/snippets";
+import { buildSelfHostedDictionaryPrompt } from "../utils/selfHostedDictionaryPrompt";
 import { describeProviderError } from "../utils/describeProviderError";
 import {
   resolveInitialSpeakerCountOverride,
@@ -278,28 +279,39 @@ const getMeetingTranscriptionOptions = (cloudForThisRecording = false) => {
   const resolved = selectResolvedMeetingTranscription(state);
   const language = getBaseLanguageCode(state.preferredLanguage);
 
+  const routed = resolveMeetingTranscriptionOptions({
+    transcriptionMode: cloudForThisRecording ? "openwhispr" : resolved.transcriptionMode,
+    language,
+    localProvider: resolved.localTranscriptionProvider,
+    whisperModel: resolved.whisperModel,
+    parakeetModel: resolved.parakeetModel,
+    cohereModel: resolved.cohereModel,
+    selectedProvider: resolved.cloudTranscriptionProvider,
+    selectedModel: resolved.cloudTranscriptionModel,
+    byokProviders: getMeetingStreamingTranscriptionProviders(),
+    managedProviders: useStreamingProvidersStore.getState().providers,
+    sarvamMode: state.meetingSarvamMode,
+    cortiEnvironment: state.cortiEnvironment,
+    cortiTenant: state.cortiTenant,
+    remoteTranscriptionUrl: resolved.remoteTranscriptionUrl,
+    remoteTranscriptionModel: resolved.remoteTranscriptionModel,
+    keyterms:
+      resolved.cloudTranscriptionProvider === "sarvam"
+        ? getEffectiveDictionaryWords(state)
+        : getKeytermDictionaryWords(state).filter(Boolean),
+  });
+
   return {
-    ...resolveMeetingTranscriptionOptions({
-      transcriptionMode: cloudForThisRecording ? "openwhispr" : resolved.transcriptionMode,
-      language,
-      localProvider: resolved.localTranscriptionProvider,
-      whisperModel: resolved.whisperModel,
-      parakeetModel: resolved.parakeetModel,
-      cohereModel: resolved.cohereModel,
-      selectedProvider: resolved.cloudTranscriptionProvider,
-      selectedModel: resolved.cloudTranscriptionModel,
-      byokProviders: getMeetingStreamingTranscriptionProviders(),
-      managedProviders: useStreamingProvidersStore.getState().providers,
-      sarvamMode: state.meetingSarvamMode,
-      cortiEnvironment: state.cortiEnvironment,
-      cortiTenant: state.cortiTenant,
-      remoteTranscriptionUrl: resolved.remoteTranscriptionUrl,
-      remoteTranscriptionModel: resolved.remoteTranscriptionModel,
-      keyterms:
-        resolved.cloudTranscriptionProvider === "sarvam"
-          ? getEffectiveDictionaryWords(state)
-          : getKeytermDictionaryWords(state).filter(Boolean),
-    }),
+    ...routed,
+    // A self-hosted server takes the dictionary as a prompt on every chunk.
+    ...(routed.localProvider === "self-hosted"
+      ? {
+          prompt: buildSelfHostedDictionaryPrompt(state, {
+            endpoint: routed.endpoint,
+            model: routed.localModel,
+          }),
+        }
+      : {}),
     // A model revoked mid-start stays blank for main to refuse, not the default chosen above.
     ...(!cloudForThisRecording &&
     resolved.transcriptionMode !== "self-hosted" &&
