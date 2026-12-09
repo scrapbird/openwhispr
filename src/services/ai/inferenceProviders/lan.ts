@@ -1,4 +1,7 @@
 import type { InferenceProvider } from "./types";
+import { getCleanupPromptProfile, runProfiledCleanup } from "../../../config/cleanupPromptProfiles";
+import { useSettingsStore } from "../../../stores/settingsStore";
+import { buildLocalCleanupSystemPrompt } from "./local";
 import { buildApiUrl } from "../../../config/constants";
 import { getSettings } from "../../../stores/settingsStore";
 import logger from "../../../utils/logger";
@@ -21,6 +24,32 @@ export const lanProvider: InferenceProvider = {
       const apiKey =
         config.customApiKey?.trim() || (isAgentCall ? "" : await ctx.getApiKey("custom"));
       const resolvedModel = model?.trim() || "default";
+      // A server running one of OpenWhispr's cleanup fine-tunes (e.g. stt-server's
+      // cleanup container, model alias openwhispr-text-edit-4b-v1-q4_k_m) gets the
+      // request shape the model was trained on, as local cleanup does; the shared
+      // prompt and wrapper make those models worse. See cleanupPromptProfiles.ts.
+      const profile = isAgentCall
+        ? null
+        : getCleanupPromptProfile(resolvedModel, {
+            ...config,
+            hasCustomCleanupPrompt: !!useSettingsStore.getState().customPrompts.cleanup,
+          });
+      if (profile) {
+        const systemPrompt = buildLocalCleanupSystemPrompt(resolvedModel, agentName, config, ctx);
+        const cleaned = await runProfiledCleanup(profile, text, (userContent) =>
+          ctx.callChatCompletionsApi(
+            endpoint,
+            apiKey,
+            resolvedModel,
+            userContent,
+            agentName,
+            { ...config, systemPrompt, temperature: profile.temperature, disableThinking: true },
+            "LAN"
+          )
+        );
+        logger.logReasoning("LAN_SUCCESS", { model: resolvedModel, promptProfile: true });
+        return cleaned;
+      }
       return await ctx.callChatCompletionsApi(
         endpoint,
         apiKey,
