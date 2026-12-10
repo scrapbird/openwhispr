@@ -61,11 +61,16 @@ OpenWhispr writes one JSON object to stdin and closes it:
 ```json
 {
   "words": ["useAudioRecording", "feat/context-plugins"],
-  "instruction": "Format file paths as code."
+  "instruction": "Format file paths as code.",
+  "replyingTo": "Tests pass. Shall I release the herdr pane?"
 }
 ```
 
-Both fields are optional. Anything else (another exit code, invalid JSON, more
+Every field is optional. `replyingTo` is the message the user is answering, for
+example an AI agent's last reply in the focused pane. Cleanup gets it last in its
+prompt, fenced, with a rule to use it only to spell words the user repeats from
+it, so "yes release the pain" comes out as "Yes, release the pane." It never
+answers or copies from it. Anything else (another exit code, invalid JSON, more
 than 64 KB) counts as no result.
 
 ## Limits and timing
@@ -77,18 +82,19 @@ than 64 KB) counts as no result.
   transcription when you stop, cleanup when it begins. A fast plugin (under
   about 250 ms) reaches all of them.
 - At most 50 words per dictation across plugins, each at most 50 characters;
-  instructions at most 1,000 characters.
+  instructions at most 1,000 characters; `replyingTo` at most 1,500 characters
+  (a longer one keeps its end), and only the first plugin's counts.
 - Words go after your own dictionary and your team's shared words, are quoted to
   cleanup models as spelling hints rather than instructions, and are never saved.
 - OpenWhispr Cloud gets the words as dictionary hints unless **Send context words
-  to OpenWhispr Cloud** is off. Instructions only go to cleanup with your own API
-  key or a local model.
+  to OpenWhispr Cloud** is off. Instructions and `replyingTo` only go to cleanup
+  with your own API key, a local model or a LAN server.
 - The environment holds only `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, the
   locale, `TMPDIR`, `TERM`, `SSH_AUTH_SOCK`, the `XDG_*` folders, `DISPLAY`,
   `WAYLAND_DISPLAY` and `OPENWHISPR_CONTEXT_PLUGIN` (the timeout in ms), never
   the app's API keys.
 - OpenWhispr logs each run's outcome, duration and word count, never the words,
-  the window title or the output.
+  the window title, the message replied to or the output.
 
 ## Examples
 

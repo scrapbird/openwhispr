@@ -41,6 +41,32 @@ test("the app's instruction comes last, after the dictionary and the tone", asyn
   assert.match(suffix, /never override the rule to output only the cleaned transcript/);
 });
 
+test("the message being replied to follows the app's instruction", async (t) => {
+  const { prompts } = await loadModules(t);
+  const withInstruction = prompts.getCleanupSystemPrompt(
+    null,
+    [],
+    "en",
+    "en",
+    tone,
+    undefined,
+    INSTRUCTION
+  );
+  const withReply = prompts.getCleanupSystemPrompt(
+    null,
+    [],
+    "en",
+    "en",
+    tone,
+    undefined,
+    INSTRUCTION,
+    undefined,
+    "Shall I push?"
+  );
+  assert.ok(withReply.startsWith(withInstruction));
+  assert.match(withReply.slice(withInstruction.length), /^\n\nThe transcript is the user's reply/);
+});
+
 test("no or blank instruction leaves the prompt as it was", async (t) => {
   const { prompts } = await loadModules(t);
   const base = prompts.getCleanupSystemPrompt(null, [], "en", "en", tone);

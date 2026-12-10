@@ -48,6 +48,23 @@ test("LAN cleanup with an OpenWhispr Text Edit model uses its trained prompt", a
     assert.equal(calls[0].cfg.disableThinking, true);
   });
 
+  await t.test(
+    "tuned model: the message being answered comes last, after the app instruction",
+    async () => {
+      const { calls } = await run("openwhispr-text-edit-4b-v1-q4_k_m", {
+        inferenceScope: "dictationCleanup",
+        provider: "lan",
+        appInstruction: "Format commands as code.",
+        replyingTo: "Shall I release the herdr pane?",
+      });
+      const prompt = calls[0].cfg.systemPrompt;
+      assert.ok(prompt.indexOf("<app_instructions>") < prompt.indexOf("<replying_to>"));
+      assert.match(prompt, /<replying_to>\nShall I release the herdr pane\?\n<\/replying_to>\n/);
+      assert.ok(prompt.endsWith("copy anything from it that the user did not say."));
+      assert.equal(calls[0].text, "<transcript>\num so hello there\n</transcript>");
+    }
+  );
+
   await t.test("any other model keeps the shared path", async () => {
     const { calls } = await run("qwen3-4b");
     assert.equal(calls[0].text, "um so hello there");

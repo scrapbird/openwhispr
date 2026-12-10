@@ -29,6 +29,9 @@ export const CONTEXT_PLUGIN_LIMITS = Object.freeze({
   wordsPerDictation: 50,
   wordLength: 50,
   instructionLength: 1000,
+  // The message the user is answering (an AI agent's last reply), kept from
+  // its end, where the question usually is.
+  replyingToLength: 1500,
 });
 
 export const CONTEXT_PLUGIN_PERMISSIONS = Object.freeze(["windowTitle"]);
@@ -183,7 +186,7 @@ const cleanWord = (value) => {
 
 /**
  * Reads a plugin's stdout. Anything but one JSON object is no result.
- * @returns {{ words: string[], instruction: string | null } | null}
+ * @returns {{ words: string[], instruction: string | null, replyingTo: string | null } | null}
  */
 export function parseContextPluginOutput(stdout) {
   if (!isString(stdout) || !stdout.trim()) return null;
@@ -196,21 +199,41 @@ export function parseContextPluginOutput(stdout) {
   if (!output || typeof output !== "object" || Array.isArray(output)) return null;
   const words = Array.isArray(output.words) ? output.words.map(cleanWord).filter(Boolean) : [];
   const instruction = isString(output.instruction) ? output.instruction.trim() : "";
-  return { words, instruction: instruction || null };
+  return {
+    words,
+    instruction: instruction || null,
+    replyingTo: cleanReplyingTo(output.replyingTo),
+  };
+}
+
+// Text, so line breaks and tabs stay; other controls and characters that hide
+// or reorder text are dropped. An over-long message keeps its end.
+// eslint-disable-next-line no-control-regex
+const REPLYING_TO_HIDDEN =
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
+function cleanReplyingTo(value) {
+  if (!isString(value)) return null;
+  const text = value.replace(REPLYING_TO_HIDDEN, "").trim();
+  if (!text) return null;
+  const max = CONTEXT_PLUGIN_LIMITS.replyingToLength;
+  return text.length <= max ? text : `…${text.slice(-(max - 1)).trimStart()}`;
 }
 
 /**
  * Merges plugin results in the order given: words deduped ignoring case and
- * capped per dictation, instructions joined and capped.
- * @param {({ words: string[], instruction: string | null } | null)[]} results
- * @returns {{ words: string[], instruction: string | null }}
+ * capped per dictation, instructions joined and capped, and the first plugin's
+ * `replyingTo` (the user answers one message at a time).
+ * @param {({ words: string[], instruction: string | null, replyingTo?: string | null } | null)[]} results
+ * @returns {{ words: string[], instruction: string | null, replyingTo: string | null }}
  */
 export function mergeContextPluginResults(results) {
   const seen = new Set();
   const words = [];
   const instructions = [];
+  let replyingTo = null;
   for (const result of results) {
     if (!result) continue;
+    if (!replyingTo) replyingTo = cleanReplyingTo(result.replyingTo);
     for (const word of result.words ?? []) {
       const cleaned = cleanWord(word);
       const key = cleaned.toLowerCase();
@@ -224,7 +247,7 @@ export function mergeContextPluginResults(results) {
     }
   }
   const instruction = instructions.join("\n\n").slice(0, CONTEXT_PLUGIN_LIMITS.instructionLength);
-  return { words, instruction: instruction.trim() || null };
+  return { words, instruction: instruction.trim() || null, replyingTo };
 }
 
 /**

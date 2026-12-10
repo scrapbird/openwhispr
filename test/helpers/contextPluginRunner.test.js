@@ -92,6 +92,7 @@ test(
     assert.deepEqual(result, {
       words: ["Shared", "feat/context-plugins", "useAudioRecording"],
       instruction: "Use code.",
+      replyingTo: null,
       ran: 2,
     });
     const input = JSON.parse(fs.readFileSync(path.join(root, "a", "input.json"), "utf8"));
@@ -219,16 +220,19 @@ test("nothing runs without enabled plugins or a target", async (t) => {
   assert.deepEqual(await instance.run([], ghostty, { getPid }), {
     words: [],
     instruction: null,
+    replyingTo: null,
     ran: 0,
   });
   assert.deepEqual(await instance.run(["a"], null, { getPid }), {
     words: [],
     instruction: null,
+    replyingTo: null,
     ran: 0,
   });
   assert.deepEqual(await instance.run(["a"], { appSignature: "Slack" }, { getPid }), {
     words: [],
     instruction: null,
+    replyingTo: null,
     ran: 0,
   });
   assert.equal(pidRead, false, "the pid is read only when a plugin runs");

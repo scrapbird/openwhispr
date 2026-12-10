@@ -1,6 +1,7 @@
 import { resolvePrompt, appendLanguageAndDictionary } from "./prompts/index";
 import { appendToneStyleSuffix, buildWritingStyleBlock } from "./prompts/toneStyle";
 import { appendAppInstructionSuffix } from "./prompts/appInstructions";
+import { appendReplyingToSuffix } from "./prompts/replyingTo";
 import type { DictationToneStyle, ToneStyles, ToneAppCategory } from "./toneStyle";
 import type { ChineseScriptTarget } from "../utils/chineseScript";
 import type { DictionaryHintSettings } from "../utils/snippets";
@@ -30,7 +31,8 @@ export function getCleanupSystemPrompt(
   toneStyle?: DictationToneStyle | null,
   cleanupScript?: ChineseScriptTarget,
   appInstruction?: string | null,
-  dictionarySettings?: DictionaryHintSettings
+  dictionarySettings?: DictionaryHintSettings,
+  replyingTo?: string | null
 ): string {
   const prompt = resolvePrompt("cleanup", {
     agentName,
@@ -46,7 +48,7 @@ export function getCleanupSystemPrompt(
   const styled = useSettingsStore.getState().customPrompts.cleanup
     ? prompt
     : appendToneStyleSuffix(prompt, toneStyle);
-  return appendAppInstructionSuffix(styled, appInstruction);
+  return appendReplyingToSuffix(appendAppInstructionSuffix(styled, appInstruction), replyingTo);
 }
 
 export interface CleanupSuffixOptions {
@@ -57,17 +59,22 @@ export interface CleanupSuffixOptions {
   cleanupScript?: ChineseScriptTarget;
   appInstruction?: string | null;
   dictionarySettings?: DictionaryHintSettings;
+  replyingTo?: string | null;
 }
 
 /**
  * A cleanup model's own base line followed by exactly the lines the default
  * cleanup prompt gets after its base text: language, Custom Dictionary, shared
- * team dictionary, then Tone & Style, then the app's own instruction.
+ * team dictionary, then Tone & Style, then the app's own instruction, then the
+ * message the user is replying to.
  */
 export function appendCleanupSuffixes(base: string, opts: CleanupSuffixOptions): string {
-  return appendAppInstructionSuffix(
-    appendToneStyleSuffix(appendLanguageAndDictionary(base, opts), opts.toneStyle),
-    opts.appInstruction
+  return appendReplyingToSuffix(
+    appendAppInstructionSuffix(
+      appendToneStyleSuffix(appendLanguageAndDictionary(base, opts), opts.toneStyle),
+      opts.appInstruction
+    ),
+    opts.replyingTo
   );
 }
 

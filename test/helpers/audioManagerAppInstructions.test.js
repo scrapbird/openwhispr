@@ -139,6 +139,7 @@ test("dictation cleanup carries the instruction for the app it was captured in",
       toneStyle: { appCategory: "other", tone: "formal" },
       appInstruction: null,
       contextWords: [],
+      replyingTo: null,
     });
   });
 

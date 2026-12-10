@@ -137,10 +137,10 @@ class ContextPluginRunner {
    * @param {string[]} enabledIds
    * @param {object} context the dictation target (appSignature, app, windowTitle)
    * @param {{ getPid?: () => Promise<number|string|null>, language?: string|null }} options
-   * @returns {Promise<{ words: string[], instruction: string | null, ran: number }>}
+   * @returns {Promise<{ words: string[], instruction: string | null, replyingTo: string | null, ran: number }>}
    */
   async run(enabledIds, context, { getPid, language } = {}) {
-    const empty = { words: [], instruction: null, ran: 0 };
+    const empty = { words: [], instruction: null, replyingTo: null, ran: 0 };
     if (!Array.isArray(enabledIds) || enabledIds.length === 0 || !context) return empty;
     const listed = await this.list();
     const plugins = enabledIds
@@ -184,6 +184,7 @@ class ContextPluginRunner {
         ms: Date.now() - started,
         words: result?.words?.length ?? 0,
         hasInstruction: !!result?.instruction,
+        hasReplyingTo: !!result?.replyingTo,
       });
       return result;
     };

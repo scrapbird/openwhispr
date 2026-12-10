@@ -217,7 +217,11 @@ import {
 import { sanitizeElevenLabsKeyterms } from "../utils/elevenLabsKeyterms.js";
 
 // A dictation with no context plugin results (or none running).
-const EMPTY_DICTATION_CONTEXT = Object.freeze({ words: Object.freeze([]), instruction: null });
+const EMPTY_DICTATION_CONTEXT = Object.freeze({
+  words: Object.freeze([]),
+  instruction: null,
+  replyingTo: null,
+});
 import { SCRIBE_SILENCE_MARKER } from "../utils/scribeSilence.js";
 import { normalizeAgentSelectionContext } from "../utils/agentSelectionContext";
 import { getAgentName } from "../utils/agentName";
@@ -1404,7 +1408,7 @@ class AudioManager {
   // start, batch transcription at stop, cleanup when it begins). The holder
   // belongs to this dictation, so a late result never reaches the next one.
   collectDictationContext(capture) {
-    const holder = { words: [], instruction: null };
+    const holder = { words: [], instruction: null, replyingTo: null };
     const api = window.electronAPI;
     void capture
       .then((result) =>
@@ -1419,9 +1423,14 @@ class AudioManager {
           typeof context.instruction === "string" && context.instruction.trim()
             ? context.instruction
             : null;
+        holder.replyingTo =
+          typeof context.replyingTo === "string" && context.replyingTo.trim()
+            ? context.replyingTo
+            : null;
         logger.logReasoning("CONTEXT_PLUGINS", {
           words: holder.words.length,
           hasInstruction: !!holder.instruction,
+          hasReplyingTo: !!holder.replyingTo,
         });
       })
       .catch(() => {})
@@ -1460,6 +1469,7 @@ class AudioManager {
         toneStyle,
         appInstruction,
         contextWords: holder.words,
+        replyingTo: holder.replyingTo,
       });
       if (systemPrompt) api.prewarmDictationCleanupPrompt(systemPrompt);
     } catch (error) {
@@ -1534,7 +1544,12 @@ class AudioManager {
     const context = this.dictationContext ?? EMPTY_DICTATION_CONTEXT;
     const appInstruction =
       [ruleInstruction, context.instruction].filter(Boolean).join("\n\n") || null;
-    return { toneStyle, appInstruction, contextWords: context.words };
+    return {
+      toneStyle,
+      appInstruction,
+      contextWords: context.words,
+      replyingTo: context.replyingTo ?? null,
+    };
   }
 
   // An agent-route failure pastes the spoken command verbatim into the focused
@@ -4595,10 +4610,10 @@ class AudioManager {
       this._noteCleanupRoute(settings, route);
       // A cancelled upload can still resolve after the next dictation started;
       // reading the tone then would take that dictation's app.
-      const { toneStyle, appInstruction, contextWords } =
+      const { toneStyle, appInstruction, contextWords, replyingTo } =
         route.kind === "cleanup" && !wasCancelled()
           ? await this.consumeAppStyle()
-          : { toneStyle: null, appInstruction: null, contextWords: [] };
+          : { toneStyle: null, appInstruction: null, contextWords: [], replyingTo: null };
 
       try {
         if (route.kind === "agent") {
@@ -4661,7 +4676,7 @@ class AudioManager {
               processedText,
               effectiveModel,
               agentName,
-              { ...route.config, toneStyle, appInstruction, contextWords },
+              { ...route.config, toneStyle, appInstruction, contextWords, replyingTo },
               {
                 wasCancelled,
                 onScriptHandled: () => {
@@ -7653,10 +7668,10 @@ class AudioManager {
       }
       this._noteCleanupRoute(stSettings, route);
       const isCloudCleanup = isCloudCleanupMode();
-      const { toneStyle, appInstruction, contextWords } =
+      const { toneStyle, appInstruction, contextWords, replyingTo } =
         route.kind === "cleanup"
           ? await this.consumeAppStyle()
-          : { toneStyle: null, appInstruction: null, contextWords: [] };
+          : { toneStyle: null, appInstruction: null, contextWords: [], replyingTo: null };
 
       try {
         if (route.kind === "agent") {
@@ -7754,7 +7769,7 @@ class AudioManager {
               finalText,
               effectiveModel,
               agentName,
-              { ...route.config, toneStyle, appInstruction, contextWords },
+              { ...route.config, toneStyle, appInstruction, contextWords, replyingTo },
               {
                 wasCancelled,
                 onScriptHandled: () => {

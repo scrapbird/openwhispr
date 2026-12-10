@@ -118,6 +118,15 @@ test("context plugin words reach this dictation's hints and cleanup", async (t) 
     assert.equal(configs.at(-1).appInstruction, "Be terse.\n\nFormat paths as code.");
   });
 
+  await t.test("cleanup gets the message the user is replying to", async () => {
+    contextAnswer = { words: WORDS, instruction: null, replyingTo: "Shall I release the pane?" };
+    const manager = createManager();
+    manager.beginToneStyleCapture();
+    await flush();
+    await manager.processTranscription(RAW, "local");
+    assert.equal(configs.at(-1).replyingTo, "Shall I release the pane?");
+  });
+
   await t.test("nothing waits for words that haven't arrived", async () => {
     let release;
     contextAnswer = new Promise((resolve) => (release = resolve));
@@ -157,7 +166,11 @@ test("context plugin words reach this dictation's hints and cleanup", async (t) 
   });
 
   await t.test("Cloud cleanup quotes the words as data, unless switched off", async () => {
-    contextAnswer = { words: WORDS, instruction: "Never sent to Cloud." };
+    contextAnswer = {
+      words: WORDS,
+      instruction: "Never sent to Cloud.",
+      replyingTo: "Agent message never sent to Cloud.",
+    };
     useSettingsStore.setState({
       cleanupMode: "openwhispr",
       cleanupCloudMode: "openwhispr",
@@ -175,6 +188,7 @@ test("context plugin words reach this dictation's hints and cleanup", async (t) 
     assert.deepEqual(on.customDictionary, ["OpenWhispr"]);
     assert.deepEqual(on.sharedDictionary, WORDS);
     assert.equal(JSON.stringify(on).includes("Never sent to Cloud."), false);
+    assert.equal(JSON.stringify(on).includes("Agent message"), false);
 
     useSettingsStore.setState({ contextPluginsCloud: false });
     const off = await run();

@@ -34,6 +34,7 @@ export function buildLocalCleanupSystemPrompt(
           toneStyle: config.toneStyle,
           cleanupScript: config.cleanupScript,
           appInstruction: config.appInstruction,
+          replyingTo: config.replyingTo,
         })
       : profile.systemPrompt;
   }

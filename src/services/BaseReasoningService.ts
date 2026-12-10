@@ -34,6 +34,11 @@ export interface ReasoningConfig {
    * them out where they may not go (OpenWhispr Cloud with its switch off).
    */
   contextWords?: string[] | null;
+  /**
+   * Dictation cleanup only: the message the user is replying to, from a
+   * context plugin (BYOK and local cleanup; OpenWhispr Cloud ignores it).
+   */
+  replyingTo?: string | null;
   /** Suffix-free prompt used when a screenshot-carrying request is retried text-only. */
   textOnlySystemPrompt?: string;
   language?: string;
@@ -96,7 +101,8 @@ export abstract class BaseReasoningService {
       config.toneStyle,
       config.cleanupScript,
       config.appInstruction,
-      this.getDictionarySettings(config)
+      this.getDictionarySettings(config),
+      config.replyingTo
     );
   }
 

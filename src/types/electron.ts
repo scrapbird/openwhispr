@@ -2019,9 +2019,11 @@ declare global {
         instruction: string | null;
         contextToken?: string | null;
       }>;
-      awaitDictationContext?: (
-        token: string
-      ) => Promise<{ words: string[]; instruction: string | null } | null>;
+      awaitDictationContext?: (token: string) => Promise<{
+        words: string[];
+        instruction: string | null;
+        replyingTo?: string | null;
+      } | null>;
       prewarmDictationCleanupPrompt?: (systemPrompt: string) => void;
       listContextPlugins?: () => Promise<{ root: string; plugins: ContextPluginEntry[] }>;
       revealContextPlugins?: () => Promise<{ success: boolean }>;

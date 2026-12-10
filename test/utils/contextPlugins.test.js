@@ -105,6 +105,7 @@ test("plugin output is one JSON object; anything else is no result", () => {
   assert.deepEqual(parseContextPluginOutput('{"instruction":"  Use code.  "}'), {
     words: [],
     instruction: "Use code.",
+    replyingTo: null,
   });
   const parsed = parseContextPluginOutput(
     JSON.stringify({
@@ -119,7 +120,11 @@ test("plugin output is one JSON object; anything else is no result", () => {
       ],
     })
   );
-  assert.deepEqual(parsed, { words: ["useAudioRecording", "two spaced words"], instruction: null });
+  assert.deepEqual(parsed, {
+    words: ["useAudioRecording", "two spaced words"],
+    instruction: null,
+    replyingTo: null,
+  });
 });
 
 test("results merge in plugin order, deduped and capped", () => {
@@ -132,9 +137,35 @@ test("results merge in plugin order, deduped and capped", () => {
   assert.equal(merged.words.length, CONTEXT_PLUGIN_LIMITS.wordsPerDictation);
   assert.deepEqual(merged.words.slice(0, 3), ["Alpha", "beta", "Gamma"]);
   assert.equal(merged.instruction, "First.\n\nSecond.");
-  assert.deepEqual(mergeContextPluginResults([]), { words: [], instruction: null });
+  assert.deepEqual(mergeContextPluginResults([]), {
+    words: [],
+    instruction: null,
+    replyingTo: null,
+  });
   const long = mergeContextPluginResults([{ words: [], instruction: "i".repeat(5000) }]);
   assert.equal(long.instruction.length, CONTEXT_PLUGIN_LIMITS.instructionLength);
+});
+
+test("replyingTo keeps text and line breaks, drops hidden characters and keeps the end", () => {
+  const parsed = parseContextPluginOutput(
+    JSON.stringify({ replyingTo: "  Done.\n\nShall I release the\u200b herdr pane?\u0007 " })
+  );
+  assert.equal(parsed.replyingTo, "Done.\n\nShall I release the herdr pane?");
+  assert.equal(parseContextPluginOutput('{"replyingTo":42}').replyingTo, null);
+  const long = parseContextPluginOutput(
+    JSON.stringify({ replyingTo: `${"x".repeat(5000)} Shall I push?` })
+  ).replyingTo;
+  assert.equal(long.length, CONTEXT_PLUGIN_LIMITS.replyingToLength);
+  assert.ok(long.startsWith("…") && long.endsWith("Shall I push?"));
+});
+
+test("the first plugin with a replyingTo wins", () => {
+  const merged = mergeContextPluginResults([
+    { words: [], instruction: null },
+    { words: [], instruction: null, replyingTo: "First?" },
+    { words: [], instruction: null, replyingTo: "Second?" },
+  ]);
+  assert.equal(merged.replyingTo, "First?");
 });
 
 test("the enabled plugin list keeps valid, unique ids", () => {

@@ -2028,7 +2028,7 @@ class IPCHandlers {
         getPid: () => this.selectionManager?.getTargetPid?.(),
         language: typeof options?.language === "string" ? options.language : null,
       })
-      .catch(() => ({ words: [], instruction: null, ran: 0 }));
+      .catch(() => ({ words: [], instruction: null, replyingTo: null, ran: 0 }));
     // A run nobody collects (a cancelled dictation) is dropped after its plugins
     // could no longer be running.
     const expiry = setTimeout(() => this._contextPluginRuns.delete(token), 15000);
@@ -3210,8 +3210,8 @@ class IPCHandlers {
       if (!run) return null;
       this._contextPluginRuns.delete(token);
       clearTimeout(run.expiry);
-      const { words, instruction } = await run.promise;
-      return { words, instruction };
+      const { words, instruction, replyingTo } = await run.promise;
+      return { words, instruction, replyingTo: replyingTo ?? null };
     });
 
     // The renderer's cleanup prompt for the take being recorded, once its app
